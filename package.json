@@ -1,0 +1,47 @@
+{
+  "name": "@aholbreich/pi-quota",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pi extension that shows AI subscription quota and lets the agent check it before spending.",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "quota",
+    "usage",
+    "subscription"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aholbreich/pi-quota"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions/quota/index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^12.9.0",
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "tsx": "^4.22.4",
+    "typebox": "*",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:bdd": "cucumber-js",
+    "test:all": "node --test tests/*.test.mjs && cucumber-js"
+  },
+  "files": [
+    "extensions",
+    "README.md"
+  ]
+}
