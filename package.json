@@ -1,20 +1,34 @@
 {
   "name": "@aholbreich/pi-quota",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Pi extension that shows AI subscription quota and lets the agent check it before spending.",
+  "version": "0.1.0",
+  "description": "Pi extension that shows AI subscription quota in the footer and lets the agent check it before spending.",
   "type": "module",
   "keywords": [
     "pi-package",
     "pi-extension",
     "quota",
     "usage",
-    "subscription"
+    "subscription",
+    "claude",
+    "codex",
+    "copilot",
+    "deepseek"
   ],
+  "author": "Alexander Holbreich <alexander@holbreich.org>",
   "license": "MIT",
+  "homepage": "https://github.com/aholbreich/pi-quota#readme",
+  "bugs": {
+    "url": "https://github.com/aholbreich/pi-quota/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/aholbreich/pi-quota"
+    "url": "git+https://github.com/aholbreich/pi-quota.git"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "pi": {
     "extensions": [
@@ -24,6 +38,7 @@
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",
     "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
     "typebox": "*"
   },
   "devDependencies": {
@@ -32,16 +47,24 @@
     "@earendil-works/pi-coding-agent": "*",
     "tsx": "^4.22.4",
     "typebox": "*",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@earendil-works/pi-tui": "*"
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --import tsx --test tests/*.test.mjs",
     "test:bdd": "cucumber-js",
-    "test:all": "node --test tests/*.test.mjs && cucumber-js"
+    "test:all": "npm test && cucumber-js",
+    "release:dry": "node scripts/determine-version.js",
+    "release-notes": "node scripts/release-notes.js",
+    "preversion": "node scripts/pre-version.js && npm run check && npm run test:all",
+    "version": "node scripts/changelog-section.js >/dev/null",
+    "prepublishOnly": "npm run check && npm run test:all"
   },
   "files": [
     "extensions",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
   ]
 }
