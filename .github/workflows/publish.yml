@@ -14,11 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     if: github.repository == 'aholbreich/pi-quota'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false # never restore a dependency cache into a release build
       - name: Verify tag matches package version
         run: |
           node -e "const v=require('./package.json').version; const tag=process.env.GITHUB_REF_NAME; if (tag !== 'v' + v) { console.error('Tag ' + tag + ' does not match package version ' + v + '. Expected v' + v + '.'); process.exit(1); }"
