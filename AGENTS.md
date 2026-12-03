@@ -52,32 +52,6 @@ Local models (`llama.cpp`) have no quota and are never shown as limited.
   quota status.
 - The extension only reads credentials that Pi or the provider's own CLI already stored. It never writes them.
 
-## Footer look
-
-Modelled on https://github.com/hknet/pi-usage-bars, but with thinner lines:
-
-```text
-Codex 5h ━━────── 28% ⟳ 4h 24m  W ━━────── 21% ⟳ 6d 14h
-```
-
-- One lane per usage window of the current model's subscription: short label (`5h`, `W`, `M`), bar,
-  used percentage, reset countdown after `⟳`.
-- Bar is 8 cells: used part `━` in the status colour, unused part `─` dimmed.
-- Status colour by used allowance: `success` below 70%, `warning` from 70%, `error` from 90%
-  (same thresholds as pi-usage-bars).
-- Reset countdown is dimmed. Account balances show an amount, no bar.
-
-## Prior art (read, borrow, do not depend on)
-
-Surveyed 2026-12-02 in `ab-research` (`sources/src_2026_12_02_web_pi_quota_extensions.md`).
-
-- Tabbed `/usage` overlay and Copilot adapter: https://github.com/singh-gur/pi-usage
-- Compact colour meters for all subscriptions at once: https://github.com/Quigleybits/pi-usage-meters
-- Inline usage bars in the footer: https://github.com/hknet/pi-usage-bars
-- Smallest readable footer extension (~420 lines): https://github.com/gowthamgts/pi-stuff
-- Agent-facing quota tool and quota-aware routing: https://github.com/nredd/pi-harness
-  (`packages/subscription-router`)
-- Widest provider coverage with an event API: https://github.com/narumiruna/pi-extensions (`@narumitw/pi-usage`)
 
 ## Layout
 
@@ -89,11 +63,10 @@ tests/                     node:test unit tests
 docs/                      guidelines
 ```
 
-## Commands
+## Sub Agents
 
-```bash
-npm install
-npm run check      # TypeScript
-npm run test:bdd   # Cucumber, excluding @wip
-npm run test:all   # unit tests + Cucumber
+- Delegate independent, bounded tasks to subagents when doing so is likely to improve speed or quality or saves tokens (by narrowing context).
+- Avoid delegation when coordination overhead would outweigh the benefit.
+- Use the least costly model and thinking level adequate for each task.
+- For substantial or high-risk changes, request an independent review. Prefer a different model when available, and use a more capable reviewer when the risk or complexity warrants it. Skip separate review for trivial changes.
 ```
