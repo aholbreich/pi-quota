@@ -1,0 +1,6 @@
+{
+  "packages": [
+    { "source": "npm:@aholbreich/pi-quota", "extensions": [] },
+    ".."
+  ]
+}
