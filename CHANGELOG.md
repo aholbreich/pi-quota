@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-04
+
+- `quota_status` gives each subscription a verdict: usable, exhausted (with reset time) or unknown.
+  Unknown is never treated as exhausted.
+- `quota_status` lists alternatives: local llama.cpp models and subscriptions with allowance left.
+  The agent is told to get their model IDs with `pi --list-models <provider>`.
+- Local llama.cpp models show whether the router is reachable, in the footer and in `quota_status`.
+  This is reachability only, not whether a model is loaded.
+
 ## [0.1.0] - 2026-12-02
 
 First release.
