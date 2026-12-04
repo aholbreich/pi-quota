@@ -1,15 +1,16 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import type { Snapshot } from './footer.ts';
+import { alternatives, decide, quotaFreshFor, type CatalogModel, type Verdict } from './decide.ts';
+import type { RouterReachability } from './local-router.ts';
 import { detectSubscriptions } from './subscriptions.ts';
 
 const catalog = detectSubscriptions(new Set());
 type Entry = (typeof catalog)[number];
 const minute = 60_000;
-const staleAfter = 5 * minute;
 const windowNames = new Map([['5h', '5-hour'], ['W', 'weekly'], ['M', 'monthly']]);
 
-function duration(ms: number): string {
+function quotaDuration(ms: number): string {
   const minutes = Math.floor(ms / minute);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
@@ -20,7 +21,7 @@ function duration(ms: number): string {
 
 function describe(entry: Entry, snapshot: Snapshot | undefined, now: number): string {
   const unknown = 'quota unknown';
-  if (!snapshot || !Number.isFinite(snapshot.at)) return unknown;
+  if (!snapshot || !Number.isFinite(snapshot.at) || snapshot.at > now) return unknown;
 
   let detail: string | undefined;
   if (entry.kind === 'account balance') {
@@ -30,63 +31,108 @@ function describe(entry: Entry, snapshot: Snapshot | undefined, now: number): st
     }
   } else {
     const windows = new Map<string, string>();
-    for (const { label, used, resetAt } of snapshot.windows ?? []) {
+    for (const window of Array.isArray(snapshot.windows) ? snapshot.windows : []) {
+      if (!window) continue;
+      const { label, used, resetAt } = window;
       const name = windowNames.get(label);
       if (!name || windows.has(name) || !Number.isFinite(used) || used < 0 || used > 100 ||
           !Number.isFinite(resetAt) || resetAt <= now) continue;
       const remaining = 100 - used;
-      const allowance = remaining === 0 ? 'exhausted'
-        : `${remaining < 0.01 ? '<0.01' : Number(remaining.toFixed(2))}% left`;
-      windows.set(name, `${name}: ${allowance} (resets in ${duration(resetAt - now)})`);
+      const allowance = `${remaining > 0 && remaining < 0.01 ? '<0.01' : Number(remaining.toFixed(2))}% left`;
+      windows.set(name, `${name}: ${allowance} (resets in ${quotaDuration(resetAt - now)})`);
     }
     if (windows.size) detail = [...windows.values()].join('; ');
   }
 
   const age = now - snapshot.at;
-  return `${detail ?? unknown}${age > staleAfter ? ` [stale: ${duration(age)} old]` : ''}`;
+  return `${detail ?? unknown}${age > quotaFreshFor ? ` [stale: ${quotaDuration(age)} old]` : ''}`;
 }
 
 function reply(text: string) {
   return { content: [{ type: 'text' as const, text }], details: undefined };
 }
 
+interface StatusOptions {
+  now?: () => number;
+  models?: (ctx: ExtensionContext) => readonly CatalogModel[];
+  router?: (models: readonly CatalogModel[], ctx: ExtensionContext, signal?: AbortSignal) => Promise<RouterReachability>;
+}
+
 export function registerQuotaStatus(
   pi: ExtensionAPI,
   get: (provider: string, ctx: ExtensionContext) => Promise<Snapshot | undefined>,
   connected: (provider: string, ctx: ExtensionContext) => Promise<boolean>,
+  { now = Date.now, models = ctx => ctx.modelRegistry.getAvailable(), router }: StatusOptions = {},
 ): void {
   pi.registerTool({
     name: 'quota_status',
     label: 'Quota status',
-    description: 'Check remaining allowance, reset times, and account balances for connected quota providers.',
-    promptSnippet: 'Check remaining subscription allowance and account balances',
-    promptGuidelines: ['Use quota_status before launching a subagent to check whether its subscription has allowance left.'],
+    description: 'Check subscription usability, remaining allowance, reset times, account balances and local router reachability. The overview lists usable subscriptions and local candidates as alternatives.',
+    promptSnippet: 'Check subscription usability and model alternatives',
+    promptGuidelines: [
+      'Use quota_status before launching a subagent to check whether its subscription has allowance left.',
+      'When quota_status names a usable subscription alternative, run `pi --list-models <provider>` to get its model IDs.',
+    ],
     parameters: Type.Object({
       provider: Type.Optional(Type.String({
-        description: `One of ${catalog.map(entry => entry.provider).join(', ')}. Omit to check all connected providers.`,
+        description: `One of ${catalog.map(entry => entry.provider).join(', ')}, llama.cpp. Omit for the overview and model alternatives.`,
       })),
     }),
-    async execute(_toolCallId, { provider }, _signal, _onUpdate, ctx) {
-      const selected = provider === undefined ? catalog : catalog.filter(entry => entry.provider === provider);
-      if (!selected.length) return reply('Quota status is not supported for the requested provider.');
+    async execute(_toolCallId, { provider }, signal, _onUpdate, ctx) {
+      const overview = provider === undefined;
+      const localOnly = provider === 'llama.cpp';
+      const selected = overview ? catalog : catalog.filter(entry => entry.provider === provider);
+      if (!selected.length && !localOnly) return reply('Quota status is not supported for the requested provider.');
 
-      const lines = await Promise.all(selected.map(async entry => {
-        try {
-          if (!await connected(entry.provider, ctx)) {
-            return provider === undefined ? undefined : `${entry.name}: not connected`;
+      let listed: readonly CatalogModel[] = [];
+      if (overview || localOnly) {
+        try { listed = models(ctx); } catch { /* An unavailable catalog does not affect quota readings. */ }
+      }
+      const localModels = listed.filter(model => model.provider === 'llama.cpp');
+      const showRouter = localOnly || (overview && (localModels.length > 0 || ctx.model?.provider === 'llama.cpp'));
+      const readRouter = async (): Promise<RouterReachability> => {
+        try { return await router?.(localModels, ctx, signal) ?? 'unknown'; }
+        catch { return 'unknown'; }
+      };
+      const [readings, routerStatus] = await Promise.all([
+        Promise.all(selected.map(async entry => {
+          try {
+            if (!await connected(entry.provider, ctx)) return { entry, disconnected: true };
+            return { entry, snapshot: await get(entry.provider, ctx) };
+          } catch {
+            return { entry }; // Credential and provider errors are private.
           }
-        } catch {
-          // Discovery failed; report unknown even without a filter. Never echo credential errors.
-          return `${entry.name}: quota unknown`;
+        })),
+        showRouter ? readRouter() : undefined,
+      ]);
+      const at = now();
+      const verdicts = new Map<string, Verdict>();
+      const lines: string[] = [];
+      for (const { entry, disconnected, snapshot } of readings) {
+        if (disconnected) {
+          if (!overview) lines.push(`${entry.name}: ${entry.kind === 'subscription' ? 'unknown; ' : ''}not connected`);
+          continue;
         }
-        try {
-          const snapshot = await get(entry.provider, ctx);
-          return `${entry.name}: ${describe(entry, snapshot, Date.now())}`;
-        } catch {
-          return `${entry.name}: quota unknown`;
+        const detail = describe(entry, snapshot, at);
+        if (entry.kind === 'account balance') {
+          lines.push(`${entry.name}: ${detail}`);
+          continue;
         }
-      }));
-      return reply(lines.filter(line => line !== undefined).join('\n') || 'No connected quota providers found.');
+        const verdict = decide(entry.provider, snapshot, at);
+        verdicts.set(entry.provider, verdict);
+        const summary = verdict.status === 'exhausted'
+          ? `exhausted (resets in ${quotaDuration(verdict.resetAt - at)})` : verdict.status;
+        lines.push(`${entry.name}: ${summary}${detail === 'quota unknown' ? '' : `; ${detail}`}`);
+      }
+      const choices = alternatives(listed, verdicts);
+      if (routerStatus) lines.push(`llama.cpp router: ${routerStatus}`);
+      if (choices.local.length) lines.push(`Local candidates: ${choices.local.join(', ')}`);
+      if (choices.subscription.length) {
+        // Model IDs come from Pi itself (`pi --list-models <provider>`); this line only says which are usable.
+        lines.push(`Usable subscription alternatives: ${choices.subscription.map(({ provider, models }) =>
+          `${catalog.find(entry => entry.provider === provider)?.name ?? provider} (${provider}, ${models.length} model${models.length === 1 ? '' : 's'})`).join(', ')}`);
+      }
+      return reply(lines.join('\n') || 'No connected quota providers found.');
     },
   });
 }

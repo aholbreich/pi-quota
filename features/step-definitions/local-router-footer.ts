@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import { Given, Then, When } from '@cucumber/cucumber';
+import { stripTerminalSequences } from '@earendil-works/pi-tui';
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
+
+const local = { provider: 'llama.cpp', id: 'local-qwen3.6-35b-a3b' };
+const colours = new Map([['success', 32], ['error', 31], ['dim', 90]]);
+const style = (colour: string, text: string) => `\x1b[${colours.get(colour) ?? 39}m${text}\x1b[39m`;
+interface RouterWorld { reachability: 'reachable' | 'offline' | 'unknown'; lines: string[] }
+
+Given('the router reachability is {string}', function (this: RouterWorld, value: RouterWorld['reachability']) {
+  this.reachability = value;
+});
+Given('the router indicator is visible for the current local model', function (this: RouterWorld) {
+  this.reachability = 'reachable';
+});
+
+async function display(world: RouterWorld, switchTo?: string) {
+  const { registerQuotaFooter } = await import('../../extensions/quota/index.ts');
+  const handlers = new Map<string, (...args: any[]) => void>();
+  const pi = { registerTool() {}, on: (event: string, handler: (...args: any[]) => void) => handlers.set(event, handler) };
+  let render: ((width: number) => string[]) | undefined;
+  const ctx = { hasUI: true, mode: 'tui', cwd: '/work', model: local,
+    sessionManager: { getEntries: () => [], getSessionId: () => 'bdd', getLeafId: () => null, getSessionName: () => undefined },
+    getContextUsage: () => undefined,
+    ui: { setFooter(factory?: (...args: any[]) => { render: typeof render; dispose(): void }) {
+      const component = factory?.({ requestRender() {} }, { fg: style }, {
+        onBranchChange: () => () => {}, getGitBranch: () => null, getAvailableProviderCount: () => 2,
+        getExtensionStatuses: () => new Map(),
+      });
+      render = component?.render;
+    } },
+  };
+  registerQuotaFooter(pi as unknown as ExtensionAPI, async () => undefined, new Map(), async () => world.reachability);
+  const context = ctx as unknown as ExtensionContext;
+  try {
+    handlers.get('session_start')?.({}, context);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.ok(render);
+    if (switchTo) {
+      assert.ok(render(80).some(line => stripTerminalSequences(line).trim() === 'llama.cpp ● router'));
+      ctx.model = { provider: switchTo, id: 'gpt-6.2-astra' };
+      handlers.get('model_select')?.({ model: ctx.model }, context);
+    }
+    world.lines = render(80);
+  } finally { handlers.get('session_shutdown')?.({}, context); }
+}
+
+When('the local model footer is displayed', async function (this: RouterWorld) { await display(this); });
+When('the developer switches to a model on the {string}', async function (this: RouterWorld, name: string) {
+  const subscription = detectSubscriptions(new Set()).find(entry => entry.name === name);
+  assert.ok(subscription);
+  await display(this, subscription.provider);
+});
+Then('the router entry shows {string} in the {string} colour', function (this: RouterWorld, entry: string, colour: string) {
+  assert.equal(this.lines.length, 3);
+  assert.equal(this.lines[2].trimStart(), style(colour, entry));
+});
+Then('the model footer shows no router indicator', function (this: RouterWorld) {
+  assert.ok(this.lines.every(line => !stripTerminalSequences(line).includes('router')));
+});

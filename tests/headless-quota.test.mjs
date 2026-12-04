@@ -27,10 +27,11 @@ test('the package entry exposes quota_status in a headless session with no accou
     'openai-codex': { type: 'oauth', access: 'fixture-token', accountId: 'fixture-account', expires: Date.now() + 60_000 },
   }));
   requests.mock.mockImplementation(() => Response.json({ rate_limit: { primary_window: {
-    limit_window_seconds: 18000, used_percent: 27, reset_at: Math.floor(Date.now() / 1000) + 600,
+    limit_window_seconds: 18000, used_percent: 100, reset_at: Math.floor(Date.now() / 1000) + 600,
   } } }));
   const status = await tools.quota_status.execute('second', {}, undefined, undefined, ctx);
-  assert.match(status.content[0].text, /ChatGPT Codex subscription: 5-hour: 73% left/);
+  assert.match(status.content[0].text, /ChatGPT Codex subscription: exhausted/);
+  assert.equal(handlers.tool_call, undefined);
   assert.equal(requests.mock.callCount(), 1);
   handlers.session_shutdown({}, ctx);
 });

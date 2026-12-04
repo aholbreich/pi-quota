@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mock } from 'node:test';
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
+import type { RouterReachability } from '../../extensions/quota/local-router.ts';
 import type { Snapshot } from '../../extensions/quota/footer.ts';
 import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
 
@@ -20,6 +20,8 @@ interface StatusWorld {
   reads?: string[];
   quotaStatus?: string;
   serializedResult?: string;
+  models?: { provider: string; id: string }[];
+  router?: RouterReachability;
 }
 
 function providerFor(name: string): string {
@@ -58,6 +60,23 @@ Given('the quota snapshot of the {string} cannot be read', function (this: Statu
   (this.connected ??= new Set()).add(this.unreadable);
 });
 
+Given('the quota snapshot of the {string} is stale', function (this: StatusWorld, name: string) {
+  const snapshot = this.snapshots?.get(providerFor(name));
+  assert.ok(snapshot);
+  snapshot.at = now - parseDuration('6m');
+});
+
+Given('Pi lists these models:', function (this: StatusWorld, table: DataTable) {
+  this.models = table.hashes().map(({ model }) => {
+    const slash = model.indexOf('/');
+    return { provider: model.slice(0, slash), id: model.slice(slash + 1) };
+  });
+});
+
+Given('the quota status observes that the local router is {string}', function (this: StatusWorld, status: RouterReachability) {
+  this.router = status;
+});
+
 async function loadTool(world: StatusWorld): Promise<ToolDefinition<any, any>> {
   const reads: string[] = [];
   world.reads = reads;
@@ -82,25 +101,22 @@ async function loadTool(world: StatusWorld): Promise<ToolDefinition<any, any>> {
       email,
     };
     return privateSnapshot;
-  }, async provider => world.connected?.has(provider) ?? false);
+  }, async provider => world.connected?.has(provider) ?? false, {
+    now: () => now, models: () => world.models ?? [], router: async () => world.router ?? 'unknown',
+  });
   assert.ok(world.tool, 'quota_status was not registered');
   return world.tool;
 }
 
 async function ask(world: StatusWorld, provider?: string): Promise<void> {
   const tool = await loadTool(world);
-  const clock = mock.method(Date, 'now', () => now);
-  try {
-    const result = await tool.execute('quota-test', provider === undefined ? {} : { provider }, undefined,
-      undefined, {} as ExtensionToolContext);
-    const expected = catalog.filter(entry => world.connected?.has(entry.provider) &&
-      (provider === undefined || provider === entry.provider)).map(entry => entry.provider);
-    assert.deepEqual(world.reads?.sort(), expected.sort());
-    world.quotaStatus = result.content.flatMap(item => item.type === 'text' ? [item.text] : []).join('\n');
-    world.serializedResult = JSON.stringify(result);
-  } finally {
-    clock.mock.restore();
-  }
+  const result = await tool.execute('quota-test', provider === undefined ? {} : { provider }, undefined,
+    undefined, {} as ExtensionToolContext);
+  const expected = catalog.filter(entry => world.connected?.has(entry.provider) &&
+    (provider === undefined || provider === entry.provider)).map(entry => entry.provider);
+  assert.deepEqual(world.reads?.sort(), expected.sort());
+  world.quotaStatus = result.content.flatMap(item => item.type === 'text' ? [item.text] : []).join('\n');
+  world.serializedResult = JSON.stringify(result);
 }
 
 function statusFor(world: StatusWorld, name: string): string {
@@ -142,6 +158,39 @@ Then('the quota status does not report {string} as exhausted', function (this: S
   assert.doesNotMatch(statusFor(this, name), /\bexhausted\b/);
 });
 
+Then('the quota status gives the {string} the verdict {string}', function (this: StatusWorld, name: string, verdict: string) {
+  assert.ok(statusFor(this, name).startsWith(`${name}: ${verdict}`), this.quotaStatus);
+});
+
+function alternatives(world: StatusWorld, heading: string) {
+  const line = world.quotaStatus?.split('\n').find(line => line.startsWith(`${heading}: `));
+  // Entries are separated by ", " outside parentheses: "Name (provider, 2 models), …".
+  return line?.slice(heading.length + 2).split(/, (?![^(]*\))/) ?? [];
+}
+
+Then('the quota status lists the {string} as {string} with {int} model(s) as a usable subscription alternative',
+  function (this: StatusWorld, name: string, provider: string, count: number) {
+    const label = `${name} (${provider}, ${count} model${count === 1 ? '' : 's'})`;
+    assert.ok(alternatives(this, 'Usable subscription alternatives').includes(label), this.quotaStatus);
+  });
+
+Then('the quota status does not list the {string} as a usable subscription alternative', function (this: StatusWorld, name: string) {
+  assert.ok(!alternatives(this, 'Usable subscription alternatives').some(entry => entry.startsWith(`${name} (`)),
+    this.quotaStatus);
+});
+
+Then('the quota status does not name {string}', function (this: StatusWorld, model: string) {
+  assert.ok(!this.quotaStatus?.includes(model), this.quotaStatus);
+});
+
+Then('the quota status lists {string} as a local candidate', function (this: StatusWorld, model: string) {
+  assert.ok(alternatives(this, 'Local candidates').includes(model), this.quotaStatus);
+});
+
+Then('the quota status reports the local router as {string}', function (this: StatusWorld, reachability: string) {
+  assert.equal(statusFor(this, 'llama.cpp router'), `llama.cpp router: ${reachability}`);
+});
+
 Then('the quota status contains no access token', function (this: StatusWorld) {
   statusFor(this, 'GitHub Copilot subscription');
   assert.ok(this.serializedResult && !this.serializedResult.includes(accessToken));
@@ -158,6 +207,11 @@ Given('the quota extension is loaded', async function (this: StatusWorld) {
 When('a new agent session starts', function (this: StatusWorld) {
   // Pi automatically includes the registered tool's prompt metadata in its default system prompt.
   assert.ok(this.tool?.promptSnippet);
+});
+
+Then('the agent instructions explain how to list the models of a usable subscription', function (this: StatusWorld) {
+  // Pi's own prompt does not mention its CLI model listing.
+  assert.ok(this.tool?.promptGuidelines?.some(guideline => /\bquota_status\b.*pi --list-models <provider>/.test(guideline)));
 });
 
 Then('the agent instructions advise checking the quota status before launching a subagent', function (this: StatusWorld) {

@@ -13,6 +13,8 @@ Feature: Agent quota status
     Then the quota status reports "Claude subscription" with 40% left
     And the quota status reports "ChatGPT Codex subscription" with 82% left
     And the quota status reports "GitHub Copilot subscription" as exhausted until the reset in "6d 4h"
+    And the quota status gives the "Claude subscription" the verdict "usable"
+    And the quota status gives the "GitHub Copilot subscription" the verdict "exhausted"
 
   Scenario: The agent can ask about one subscription only
     Given the developer is signed in to the "openai-codex" provider
@@ -24,6 +26,44 @@ Feature: Agent quota status
     When the agent asks for the quota status
     Then the quota status reports "Claude subscription" as unknown
     And the quota status does not report "Claude subscription" as exhausted
+    And the quota status gives the "Claude subscription" the verdict "unknown"
+
+  Scenario: A stale exhausted reading does not establish the subscription verdict
+    Given these quota snapshots exist:
+      | subscription                | window  | remaining | resets-in |
+      | GitHub Copilot subscription | monthly | 0%        | 6d 4h     |
+    And the quota snapshot of the "GitHub Copilot subscription" is stale
+    When the agent asks for the quota status
+    Then the quota status gives the "GitHub Copilot subscription" the verdict "unknown"
+
+  Scenario: The agent receives alternatives with known allowance and local candidates
+    Given these quota snapshots exist:
+      | subscription                | window  | remaining | resets-in |
+      | ChatGPT Codex subscription  | weekly  | 82%       | 4d 3h     |
+      | GitHub Copilot subscription | monthly | 0%        | 6d 4h     |
+    And Pi lists these models:
+      | model                           |
+      | openai-codex/gpt-6.2-astra      |
+      | github-copilot/claude-opus-5.5  |
+      | claude-code/claude-opus-5.5     |
+      | llama.cpp/local-qwen3.6-35b-a3b |
+    And the quota status observes that the local router is "offline"
+    When the agent asks for the quota status
+    Then the quota status lists the "ChatGPT Codex subscription" as "openai-codex" with 1 model as a usable subscription alternative
+    And the quota status lists "llama.cpp/local-qwen3.6-35b-a3b" as a local candidate
+    And the quota status reports the local router as "offline"
+    And the quota status does not list the "GitHub Copilot subscription" as a usable subscription alternative
+    And the quota status does not list the "Claude subscription" as a usable subscription alternative
+    And the quota status does not name "openai-codex/gpt-6.2-astra"
+
+  Scenario: The agent can ask about just the local router
+    Given Pi lists these models:
+      | model                          |
+      | llama.cpp/local-qwen3.6-35b-a3b |
+    And the quota status observes that the local router is "reachable"
+    When the agent asks for the quota status of "llama.cpp"
+    Then the quota status reports the local router as "reachable"
+    And the quota status lists "llama.cpp/local-qwen3.6-35b-a3b" as a local candidate
 
   Scenario: The quota status contains no secrets
     Given the developer is signed in to the "github-copilot" provider
@@ -35,3 +75,4 @@ Feature: Agent quota status
     Given the quota extension is loaded
     When a new agent session starts
     Then the agent instructions advise checking the quota status before launching a subagent
+    And the agent instructions explain how to list the models of a usable subscription

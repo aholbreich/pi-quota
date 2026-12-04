@@ -134,8 +134,8 @@ function isSanitizedReadError(error) {
 test('missing credential files are not connected in quota status', async t => {
   await testProfile(t);
   const status = quotaStatus(t);
-  assert.equal(await status({ provider: 'claude-code' }), 'Claude subscription: not connected');
-  assert.equal(await status({ provider: 'openai-codex' }), 'ChatGPT Codex subscription: not connected');
+  assert.equal(await status({ provider: 'claude-code' }), 'Claude subscription: unknown; not connected');
+  assert.equal(await status({ provider: 'openai-codex' }), 'ChatGPT Codex subscription: unknown; not connected');
   assert.equal(await status(), 'No connected quota providers found.');
 });
 
@@ -143,7 +143,7 @@ test('malformed Claude credential files produce sanitized unknown quota status',
   const { fetch, claudePath } = await testProfile(t);
   await writeFile(claudePath, 'fixture-secret@invalid.test');
   const status = quotaStatus(t);
-  const unknown = 'Claude subscription: quota unknown';
+  const unknown = 'Claude subscription: unknown';
   assert.equal(await status({ provider: 'claude-code' }), unknown);
   assert.equal(await status(), unknown);
   await assert.rejects(() => isQuotaConnected('claude-code', ctx), isSanitizedReadError);
@@ -155,8 +155,8 @@ test('unreadable Pi credential files produce sanitized unknown quota status', as
   const { fetch, piPath } = await testProfile(t);
   const status = quotaStatus(t);
   const unknown = [
-    'ChatGPT Codex subscription: quota unknown',
-    'GitHub Copilot subscription: quota unknown',
+    'ChatGPT Codex subscription: unknown',
+    'GitHub Copilot subscription: unknown',
     'DeepSeek account balance: quota unknown',
   ];
   await writeFile(piPath, 'fixture-secret@invalid.test');

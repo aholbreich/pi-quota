@@ -49,6 +49,20 @@ window, directly beneath the model name and aligned with it on the right:
 - **`quota unknown`:** the quota could not be read. Unknown never counts as exhausted.
 - **`12m old`:** the last reading is older than the refresh interval.
 
+For a `llama.cpp` model, the quota row shows router reachability instead of quota:
+`llama.cpp ● router` (reachable), `llama.cpp ○ router offline` (connection failed or timed out),
+or `llama.cpp ? router` (not yet checked or inconclusive). This does not check whether a model
+is loaded or start inference.
+
+In the interactive terminal UI, pi-quota checks at startup, on model selection and once a minute while a
+`llama.cpp` model is active. It uses the active model's base URL from Pi's catalog, which Pi configures
+through `/login llama.cpp` or `LLAMA_BASE_URL` (the Pi 1.6+ default is `http://127.0.0.1:9931`). The
+one-second, unauthenticated health check uses `/health` or `/v1/health` for Pi's usual chat base URL.
+It accepts only loopback addresses or `localhost`, does not follow redirects, and does not print the
+configured URL. Missing or nonlocal URLs, URLs containing credentials, query parameters or fragments,
+and ambiguous responses such as proxy authentication errors show unknown. A stale catalog entry may
+still point to the previous router. RPC and headless sessions do not run the footer check.
+
 Other extensions' statuses share the quota row on the left when both fit, and move to the next
 row in narrow terminals.
 
@@ -63,17 +77,32 @@ pi-quota gives the agent a `quota_status` tool, plus one rule in the system prom
 without a terminal UI.
 
 ```text
-Claude subscription: 5-hour: 60% left (resets in 3h 10m); weekly: 88% left (resets in 4d 3h)
-ChatGPT Codex subscription: 5-hour: 57% left (resets in 4h 7m); weekly: 74% left (resets in 6d 10h)
-GitHub Copilot subscription: monthly: exhausted (resets in 6d 4h)
+Claude subscription: unknown
+ChatGPT Codex subscription: usable; 5-hour: 57% left (resets in 4h 7m)
+GitHub Copilot subscription: exhausted (resets in 6d 4h); monthly: 0% left (resets in 6d 4h)
 DeepSeek account balance: 14.20 USD
+llama.cpp router: reachable
+Local candidates: llama.cpp/local-qwen3.6-35b-a3b
+Usable subscription alternatives: ChatGPT Codex subscription (openai-codex, 1 model)
 ```
 
-- **Without arguments:** every connected subscription.
-- **With `{"provider": "openai-codex"}`:** only that one.
-- **Remaining, not used:** the tool reports what is left; the footer shows what is used.
+- **Without arguments:** connected providers, local router status when applicable, local model candidates,
+  and usable subscriptions as alternatives. Subscription alternatives require known remaining allowance and
+  name the Pi provider; the agent is told to get model IDs with `pi --list-models <provider>`.
+- **With `{"provider": "openai-codex"}`:** only that subscription. Use `{"provider": "llama.cpp"}`
+  for just the router state and local candidates.
+- **Verdicts:** `exhausted` means a reading no more than five minutes old shows a window at 100% used
+  with a future reset. If multiple windows are exhausted, the verdict reports the latest reset.
+  `usable` means a fresh reading shows allowance and no reported window is exhausted. Missing,
+  invalid, stale or fully expired readings give `unknown`. Account balances and local models are
+  not judged by subscription windows.
 
-The agent still chooses the model; pi-quota does not block or reroute anything.
+The tool reuses the terminal footer's router observation when available. Otherwise it can make one
+bounded health check, cached for one minute in the session. It checks the selected local model's
+endpoint, or a single configured endpoint in the catalog if no local model is selected. With no
+unambiguous endpoint, it reports unknown. A local candidate is a catalog entry, not a guarantee that
+its model is loaded or can run. Quota verdicts and alternatives are advisory: pi-quota neither blocks
+requests nor changes the selected model.
 
 Ask the agent, for example: *"Check quota before choosing a model for the subagent."*
 

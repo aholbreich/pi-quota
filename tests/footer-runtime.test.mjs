@@ -13,7 +13,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 test('the active model owns the footer, even when a previous read finishes late', async () => {
   const handlers = {}, entries = [], requests = [];
   let finish, component, installs = 0;
-  const ctx = { hasUI: true, cwd: '/work', model: { provider: 'deepseek', id: 'deepseek-chat' },
+  const ctx = { hasUI: true, mode: 'tui', cwd: '/work', model: { provider: 'deepseek', id: 'deepseek-chat' },
     sessionManager: { getEntries: () => [], getBranch: () => [], getEntryCount: () => 0, getCwd: () => '/work',
       getSessionName: () => undefined, getLeafId: () => null, getSessionId: () => 'test' },
     getContextUsage: () => undefined,
@@ -33,7 +33,7 @@ test('the active model owns the footer, even when a previous read finishes late'
   const bind = () => registerQuotaFooter({ registerTool() {}, getSessionName: () => undefined, getThinkingLevel: () => 'off', on: (event, fn) => { handlers[event] = fn; } }, provider => {
     requests.push(provider);
     return new Promise(resolve => { finish = resolve; });
-  }, sharedCache);
+  }, sharedCache, async () => 'unknown');
   bind();
   try {
     handlers.session_start({}, ctx);
@@ -42,7 +42,7 @@ test('the active model owns the footer, even when a previous read finishes late'
     await Promise.resolve();
     finish({ at: Date.now(), balance: { amount: 14.2, currency: 'USD' } });
     await settle();
-    assert.equal(entries.at(-1), undefined);
+    assert.equal(entries.at(-1), 'llama.cpp ? router');
     handlers.model_select({ model: ctx.model }, ctx);
     assert.equal(entries.at(-1), 'DeepSeek 14.20 USD');
     assert.equal(installs, 1, 'model switches must not replace the footer');
