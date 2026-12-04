@@ -69,4 +69,3 @@ docs/                      guidelines
 - Avoid delegation when coordination overhead would outweigh the benefit.
 - Use the least costly model and thinking level adequate for each task.
 - For substantial or high-risk changes, request an independent review. Prefer a different model when available, and use a more capable reviewer when the risk or complexity warrants it. Skip separate review for trivial changes.
-```
