@@ -14,6 +14,7 @@ Feature: Subscription detection
       | claude-code    | subscription    | Claude subscription         |
       | openai-codex   | subscription    | ChatGPT Codex subscription  |
       | github-copilot | subscription    | GitHub Copilot subscription |
+      | xai            | subscription    | Grok subscription           |
       | deepseek       | account balance | DeepSeek account balance    |
 
   Scenario: A local model is never tracked

@@ -19,7 +19,7 @@ Given('the router indicator is visible for the current local model', function (t
 async function display(world: RouterWorld, switchTo?: string) {
   const { registerQuotaFooter } = await import('../../extensions/quota/index.ts');
   const handlers = new Map<string, (...args: any[]) => void>();
-  const pi = { registerTool() {}, on: (event: string, handler: (...args: any[]) => void) => handlers.set(event, handler) };
+  const pi = { registerTool() {}, registerCommand() {}, on: (event: string, handler: (...args: any[]) => void) => handlers.set(event, handler) };
   let render: ((width: number) => string[]) | undefined;
   const ctx = { hasUI: true, mode: 'tui', cwd: '/work', model: local,
     sessionManager: { getEntries: () => [], getSessionId: () => 'bdd', getLeafId: () => null, getSessionName: () => undefined },

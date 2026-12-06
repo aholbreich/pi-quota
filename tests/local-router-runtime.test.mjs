@@ -27,7 +27,7 @@ function setup(t, probe) {
       });
     } },
   };
-  registerQuotaFooter({ registerTool: tool => { tools[tool.name] = tool; }, on: (event, handler) => { events[event] = handler; } },
+  registerQuotaFooter({ registerTool: tool => { tools[tool.name] = tool; }, registerCommand() {}, on: (event, handler) => { events[event] = handler; } },
     async provider => { quotaReads.push(provider); }, new Map(), probe);
   return {
     start(model, mode = 'tui') {

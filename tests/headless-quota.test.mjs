@@ -15,8 +15,9 @@ test('the package entry exposes quota_status in a headless session with no accou
     await mkdir(process.env[key]);
   }
   const requests = t.mock.method(globalThis, 'fetch', () => { throw Error('unexpected request'); });
-  const handlers = {}, tools = {};
-  quotaExtension({ on: (name, fn) => handlers[name] = fn, registerTool: tool => tools[tool.name] = tool });
+  const handlers = {}, tools = {}, commands = {};
+  quotaExtension({ on: (name, fn) => handlers[name] = fn, registerTool: tool => tools[tool.name] = tool,
+    registerCommand: (name, command) => commands[name] = command });
   const ctx = { hasUI: false };
   handlers.session_start({}, ctx);
   const result = await tools.quota_status.execute('call', {}, undefined, undefined, ctx);
@@ -29,6 +30,9 @@ test('the package entry exposes quota_status in a headless session with no accou
   requests.mock.mockImplementation(() => Response.json({ rate_limit: { primary_window: {
     limit_window_seconds: 18000, used_percent: 100, reset_at: Math.floor(Date.now() / 1000) + 600,
   } } }));
+  // Without a UI the overview has nowhere to go, so the command must not read a connected provider.
+  await commands.quota.handler('refresh', ctx);
+  assert.equal(requests.mock.callCount(), 0);
   const status = await tools.quota_status.execute('second', {}, undefined, undefined, ctx);
   assert.match(status.content[0].text, /ChatGPT Codex subscription: exhausted/);
   assert.equal(handlers.tool_call, undefined);

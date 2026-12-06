@@ -8,15 +8,21 @@ import { detectSubscriptions } from './subscriptions.ts';
 const catalog = detectSubscriptions(new Set());
 type Entry = (typeof catalog)[number];
 const minute = 60_000;
-const windowNames = new Map([['5h', '5-hour'], ['W', 'weekly'], ['M', 'monthly']]);
+export const windowNames = new Map([['5h', '5-hour'], ['W', 'weekly'], ['M', 'monthly']]);
 
-function quotaDuration(ms: number): string {
+export function quotaDuration(ms: number): string {
   const minutes = Math.floor(ms / minute);
   const hours = Math.floor(minutes / 60);
   const days = Math.floor(hours / 24);
   if (days) return `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`;
   if (hours) return `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}`;
   return minutes ? `${minutes}m` : '<1m';
+}
+
+/** Remaining allowance; never rounds a small remainder down to a misleading 0%. */
+export function remainingAllowance(used: number): string {
+  const remaining = 100 - used;
+  return `${remaining > 0 && remaining < 0.01 ? '<0.01' : Number(remaining.toFixed(2))}% left`;
 }
 
 function describe(entry: Entry, snapshot: Snapshot | undefined, now: number): string {
@@ -37,9 +43,7 @@ function describe(entry: Entry, snapshot: Snapshot | undefined, now: number): st
       const name = windowNames.get(label);
       if (!name || windows.has(name) || !Number.isFinite(used) || used < 0 || used > 100 ||
           !Number.isFinite(resetAt) || resetAt <= now) continue;
-      const remaining = 100 - used;
-      const allowance = `${remaining > 0 && remaining < 0.01 ? '<0.01' : Number(remaining.toFixed(2))}% left`;
-      windows.set(name, `${name}: ${allowance} (resets in ${quotaDuration(resetAt - now)})`);
+      windows.set(name, `${name}: ${remainingAllowance(used)} (resets in ${quotaDuration(resetAt - now)})`);
     }
     if (windows.size) detail = [...windows.values()].join('; ');
   }

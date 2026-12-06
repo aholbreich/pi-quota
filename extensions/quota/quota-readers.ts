@@ -112,6 +112,22 @@ async function readCopilot(token: string, ctx: ExtensionContext): Promise<Snapsh
   return snapshot([window('M', left === undefined ? undefined : 100 - left, resetAt)]);
 }
 
+async function readGrok(token: string, ctx: ExtensionContext): Promise<Snapshot | undefined> {
+  const parts = token.split('.');
+  if (parts.length !== 3) return;
+  const claims = record(JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')));
+  const user = headerValue(claims?.sub) ?? headerValue(claims?.principal_id);
+  if (!user) return;
+  const payload = await getQuotaJson('https://cli-chat-proxy.grok.com/v1/billing?format=credits', token, ctx, {
+    'X-XAI-Token-Auth': 'xai-grok-cli', 'x-userid': user,
+    'x-grok-client-version': 'pi-quota', 'x-grok-client-mode': 'headless',
+  });
+  const config = record(payload?.config);
+  const period = record(config?.currentPeriod);
+  const label = period?.type === 'USAGE_PERIOD_TYPE_WEEKLY' ? 'W' : period?.type === 'USAGE_PERIOD_TYPE_MONTHLY' ? 'M' : undefined;
+  if (label) return snapshot([window(label, percent(config?.creditUsagePercent), isoTime(period?.end))]);
+}
+
 async function readDeepSeek(token: string, ctx: ExtensionContext): Promise<Snapshot | undefined> {
   const payload = await getQuotaJson('https://api.deepseek.com/user/balance', token, ctx);
   const balances = payload?.balance_infos;
@@ -167,6 +183,14 @@ async function quotaReader(provider: string): Promise<QuotaReader | null | undef
       const expires = stored.expires;
       if (!token || !accountId || typeof expires !== 'number' || !Number.isFinite(expires) || expires <= Date.now()) return null;
       return ctx => readCodex(token, accountId, ctx);
+    }
+    case 'xai': {
+      const stored = await readPiCredential(provider);
+      if (stored?.type !== 'oauth') return;
+      const token = headerValue(stored.access);
+      if (!token && !headerValue(stored.refresh)) return;
+      if (!token || typeof stored.expires !== 'number' || !Number.isFinite(stored.expires) || stored.expires <= Date.now()) return null;
+      return ctx => readGrok(token, ctx);
     }
     case 'github-copilot': {
       const stored = await readPiCredential(provider);

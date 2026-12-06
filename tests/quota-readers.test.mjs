@@ -65,6 +65,24 @@ function reply(fetch, data) {
   fetch.mock.mockImplementation(async () => Response.json(data));
 }
 
+test('Grok reads included subscription credits, not purchased credits or API keys', async t => {
+  const access = `test.${Buffer.from(JSON.stringify({ sub: 'test-user' })).toString('base64url')}.test`;
+  const { piPath, fetch } = await testProfile(t, { pi: { xai: { type: 'oauth', access, expires: now + 60000 } } });
+  const end = '2026-12-08T00:00:00Z';
+  for (const [type, label] of [['WEEKLY', 'W'], ['MONTHLY', 'M']]) {
+    reply(fetch, { config: { creditUsagePercent: 42.5, currentPeriod: { type: `USAGE_PERIOD_TYPE_${type}`, end } } });
+    assert.deepEqual(await readQuota('xai', ctx), { at: now, windows: [{ label, used: 42.5, resetAt: Date.parse(end) }] });
+    assert.equal(assertRequest(fetch, 'https://cli-chat-proxy.grok.com/v1/billing?format=credits', access).get('x-userid'), 'test-user');
+    fetch.mock.resetCalls();
+  }
+  reply(fetch, { config: { prepaidBalance: { val: 0 } } });
+  assert.equal(await readQuota('xai', ctx), undefined);
+  await writeFile(piPath, JSON.stringify({ xai: { type: 'api_key', key: 'test' } }));
+  assert.equal(await isQuotaConnected('xai', ctx), false);
+  assert.equal(await readQuota('xai', ctx), undefined);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
 function assertRequest(fetch, endpoint, token) {
   assert.equal(fetch.mock.callCount(), 1);
   const [url, request] = fetch.mock.calls[0].arguments;
@@ -157,6 +175,7 @@ test('unreadable Pi credential files produce sanitized unknown quota status', as
   const unknown = [
     'ChatGPT Codex subscription: unknown',
     'GitHub Copilot subscription: unknown',
+    'Grok subscription: unknown',
     'DeepSeek account balance: quota unknown',
   ];
   await writeFile(piPath, 'fixture-secret@invalid.test');
@@ -165,7 +184,7 @@ test('unreadable Pi credential files produce sanitized unknown quota status', as
   await assert.rejects(() => isQuotaConnected('openai-codex', ctx), isSanitizedReadError);
   await rm(piPath);
   await mkdir(piPath); // A non-ENOENT read error without relying on effective permissions.
-  assert.equal(await status({ provider: 'deepseek' }), unknown[2]);
+  assert.equal(await status({ provider: 'deepseek' }), unknown[3]);
   assert.equal(await status(), unknown.join('\n'));
   assert.equal(await readQuota('deepseek', ctx), undefined);
   assert.equal(fetch.mock.callCount(), 0);

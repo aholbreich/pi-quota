@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0] - 2026-12-06
+
+- Run `/quota` to compare remaining allowance, reset times and account balances without asking the agent.
+- The footer, `/quota` and `quota_status` now show weekly or monthly Grok subscription credits
+  using Pi’s xAI login. An xAI API key is not treated as a subscription.
+
 ## [0.2.0] - 2026-12-04
 
 - `quota_status` gives each subscription a verdict: usable, exhausted (with reset time) or unknown.

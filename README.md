@@ -1,7 +1,8 @@
 # pi-quota
 
-See how much of each AI subscription is left, right in [Pi](https://pi.dev)'s footer, and let the
-agent check quota before it spends any, for example before it launches a subagent.
+See the current model’s usage in [Pi](https://pi.dev)’s footer. Run `/quota` to compare remaining
+allowance across Claude, Codex, Copilot and Grok, or check your DeepSeek balance. Agents can use
+`quota_status` to check allowance before launching a subagent.
 
 ```text
 ~/git/project (main)
@@ -30,6 +31,7 @@ Run `/reload` in sessions that are already open. Tested with Pi 1.7.
 | `openai-codex` | ChatGPT Codex subscription: 5-hour and weekly windows | Pi's ChatGPT login |
 | `github-copilot` | GitHub Copilot subscription: monthly premium requests | Pi's GitHub Copilot login (github.com) |
 | `claude-code` | Claude subscription: 5-hour and weekly windows | The Claude CLI login (`~/.claude`, or `CLAUDE_CONFIG_DIR`) |
+| `xai` | Grok subscription: weekly or monthly included credits | Pi's xAI subscription login (not an API key) |
 | `deepseek` | DeepSeek account balance | The DeepSeek API key stored in Pi |
 
 Local models such as `llama.cpp` have no quota and are never shown as limited.
@@ -69,6 +71,26 @@ row in narrow terminals.
 pi-quota draws Pi's footer itself, because Pi statuses can't be right-aligned. It installs the footer
 once per session. If another extension later installs its own footer, that one wins and pi-quota
 does not take it back.
+
+## Command: `/quota`
+
+In the interactive terminal UI, `/quota` shows every subscription at once, with the **remaining**
+allowance of each usage window:
+
+```text
+Claude subscription  (just read)
+  5-hour: 90% left, resets in 4h 42m
+  weekly: 63% left, resets in 2d 14h
+ChatGPT Codex subscription  (2m old)
+  5-hour: 88% left, resets in 44m
+  weekly: 22% left, resets in 4d 7h
+DeepSeek balance 5.62 USD  (1m old)
+Not connected: GitHub Copilot
+```
+
+- **`/quota`:** shows the latest readings and reads only subscriptions that have none yet.
+- **`/quota refresh`:** reads again every subscription whose reading is older than the refresh
+  interval (5 minutes). Newer readings are reused, never re-read; the age shows how old they are.
 
 ## Agent tool: `quota_status`
 
@@ -112,15 +134,15 @@ Ask the agent, for example: *"Check quota before choosing a model for the subage
   never writes, refreshes or resolves them. An expired login shows `quota unknown` until Pi or the
   CLI refreshes it.
 - **No secrets in output:** tokens, account emails and raw provider replies never appear in the
-  footer, the tool output or the cache.
+  footer, the `/quota` overview, the tool output or the cache.
 - **At most one read per 5 minutes:** each provider is read at most once every 5 minutes, shared by
-  the footer, the tool and all Pi processes of the same profile, including subagents. Only usage
+  the footer, `/quota`, the tool and all Pi processes of the same profile, including subagents. Only usage
   percentages, reset times and balances are cached, in `<Pi profile>/pi-quota-cache-v1/` (owner-only
   permissions).
 - **Unknown instead of extra reads:** if that cache can't be kept safely, for example on Windows or
   when the Pi profile is inside a git checkout, quota shows as unknown instead of being read more
   often.
-- **Unofficial endpoints:** Claude and GitHub Copilot quota come from endpoints their own apps use.
+- **Unofficial endpoints:** Claude, Grok and GitHub Copilot quota come from endpoints their own apps use.
   They are not documented and may change.
 - **Not read:** DeepSeek keys that Pi resolves from an environment variable or a command, and
   GitHub Enterprise Copilot logins.

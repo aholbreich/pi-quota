@@ -30,7 +30,7 @@ test('the active model owns the footer, even when a previous read finishes late'
         getExtensionStatuses: () => new Map(), getAvailableProviderCount: () => 2 });
     } } }; 
   const sharedCache = new Map();
-  const bind = () => registerQuotaFooter({ registerTool() {}, getSessionName: () => undefined, getThinkingLevel: () => 'off', on: (event, fn) => { handlers[event] = fn; } }, provider => {
+  const bind = () => registerQuotaFooter({ registerTool() {}, registerCommand() {}, getSessionName: () => undefined, getThinkingLevel: () => 'off', on: (event, fn) => { handlers[event] = fn; } }, provider => {
     requests.push(provider);
     return new Promise(resolve => { finish = resolve; });
   }, sharedCache, async () => 'unknown');

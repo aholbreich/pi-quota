@@ -16,7 +16,7 @@ export function decide(provider: string, snapshot: Snapshot | undefined, now: nu
   if (!entry || !snapshot || !Number.isFinite(snapshot.at) || snapshot.at > now || now - snapshot.at > quotaFreshFor) {
     return { status: 'unknown' };
   }
-  const labels = provider === 'github-copilot' ? ['M'] : ['5h', 'W'];
+  const labels = provider === 'github-copilot' ? ['M'] : provider === 'xai' ? ['W', 'M'] : ['5h', 'W'];
   const windows = snapshot.windows;
   if (!Array.isArray(windows) || !windows.every(w => w && labels.includes(w.label) && Number.isFinite(w.resetAt) &&
       Number.isFinite(w.used) && w.used >= 0 && w.used <= 100)) return { status: 'unknown' };

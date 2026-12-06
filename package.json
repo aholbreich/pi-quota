@@ -1,7 +1,7 @@
 {
   "name": "@aholbreich/pi-quota",
   "version": "0.2.0",
-  "description": "Pi extension that shows AI subscription quota in the footer and lets the agent check it before spending.",
+  "description": "Track Claude, Codex, Copilot and Grok subscription quota and DeepSeek balances in Pi's footer, /quota command and quota_status tool.",
   "type": "module",
   "keywords": [
     "pi-package",
@@ -12,6 +12,7 @@
     "claude",
     "codex",
     "copilot",
+    "grok",
     "deepseek"
   ],
   "author": "Alexander Holbreich <alexander@holbreich.org>",

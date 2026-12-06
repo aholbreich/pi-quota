@@ -7,6 +7,7 @@ import { readSharedQuota } from './disk-cache.ts';
 import { quotaService, type Cache } from './quota-service.ts';
 import type { CatalogModel } from './decide.ts';
 import { registerQuotaStatus } from './status-tool.ts';
+import { registerQuotaCommand } from './overview.ts';
 import { detectSubscriptions } from './subscriptions.ts';
 
 const supported = new Set<string>(detectSubscriptions(new Set()).map(entry => entry.provider));
@@ -22,6 +23,7 @@ export function registerQuotaFooter(pi: ExtensionAPI, read = readSharedQuota, ca
   let toolProbe: { baseUrl: string; at: number; status: Promise<RouterReachability>; controller: AbortController } | undefined;
 
   registerQuotaStatus(pi, quota.get, isQuotaConnected, { router: readRouter });
+  registerQuotaCommand(pi, quota, isQuotaConnected);
 
   async function readRouter(models: readonly CatalogModel[], ctx: ExtensionContext, signal?: AbortSignal): Promise<RouterReachability> {
     if (signal?.aborted) return 'unknown';

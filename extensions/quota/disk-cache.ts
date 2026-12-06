@@ -8,7 +8,7 @@ import type { Snapshot } from './footer.ts';
 import { readQuota } from './quota-readers.ts';
 
 const ttl = 5 * 60_000;
-const providers = new Set(['claude-code', 'github-copilot', 'openai-codex', 'deepseek']);
+const providers = new Set(['claude-code', 'github-copilot', 'openai-codex', 'xai', 'deepseek']);
 
 function validTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 8.64e15;
@@ -23,7 +23,7 @@ function clean(provider: string, value: Snapshot | undefined): Snapshot | undefi
       return { at, balance: { currency: balance.currency, amount: balance.amount } };
     }
   } else if (Array.isArray(windows) && windows.length > 0 && windows.length <= 2) {
-    const labels = provider === 'github-copilot' ? ['M'] : ['5h', 'W'];
+    const labels = provider === 'github-copilot' ? ['M'] : provider === 'xai' ? ['W', 'M'] : ['5h', 'W'];
     if (windows.every(w => w && labels.includes(w.label) && Number.isFinite(w.used) && w.used >= 0 && w.used <= 100 && validTime(w.resetAt))) {
       return { at, windows: windows.map(({ label, used, resetAt }) => ({ label, used, resetAt })) };
     }

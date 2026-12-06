@@ -19,6 +19,7 @@ const names = new Map([
   ['claude-code', 'Claude'],
   ['openai-codex', 'Codex'],
   ['github-copilot', 'Copilot'],
+  ['xai', 'Grok'],
   ['deepseek', 'DeepSeek'],
 ]);
 const minute = 60_000;
