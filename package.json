@@ -1,6 +1,6 @@
 {
   "name": "@aholbreich/pi-quota",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Track Claude, Codex, Copilot and Grok subscription quota and DeepSeek balances in Pi's footer, /quota command and quota_status tool.",
   "type": "module",
   "keywords": [
