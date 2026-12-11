@@ -39,8 +39,8 @@ function setup(t, probe) {
     select(model) { ctx.model = model; events.model_select({ model }, ctx); },
     shutdown: () => events.session_shutdown({}, ctx),
     tick: () => tick?.(), timerActive: () => !!tick,
-    async status(models = []) {
-      const result = await tools.quota_status.execute('router-test', { provider: 'llama.cpp' }, undefined, undefined,
+    async status(models = [], params = { provider: 'llama.cpp' }) {
+      const result = await tools.quota_status.execute('router-test', params, undefined, undefined,
         { ...ctx, modelRegistry: { getAvailable: () => models } });
       return result.content[0].text;
     },
@@ -71,6 +71,26 @@ test('the footer probes on initial local model, local selection and each existin
   footer.select({ ...local, id: 'second-local' });
   await settle();
   assert.deepEqual(requests, ['qwen-local', 'qwen-local', 'second-local']);
+});
+
+test('router status is scoped to the requested provider even while a different router is in the footer', async t => {
+  const qwen = { provider: 'local-qwen4', id: 'qwen4', baseUrl: 'http://127.0.0.1:8081/v1' };
+  const llama = { ...local, baseUrl: 'http://localhost:9931/v1' };
+  const requests = [];
+  const footer = setup(t, async model => {
+    requests.push(model.baseUrl);
+    return model === qwen ? 'reachable' : 'offline';
+  });
+  t.after(footer.shutdown);
+  footer.start(qwen);
+  await settle();
+  assert.equal(footer.row(), 'local-qwen4 ● router');
+  const qwenStatus = 'local-qwen4 router: reachable\nLocal candidates: local-qwen4/qwen4';
+  assert.equal(await footer.status([qwen, llama], { provider: qwen.provider }), qwenStatus);
+  assert.equal(await footer.status([], { provider: qwen.provider }), qwenStatus);
+  assert.equal(await footer.status([qwen, llama]), 'llama.cpp router: offline\nLocal candidates: llama.cpp/qwen-local');
+  assert.match(await footer.status([qwen, llama], {}), /local-qwen4 router: reachable\nllama\.cpp router: offline/);
+  assert.deepEqual(requests, [qwen.baseUrl, llama.baseUrl]);
 });
 
 test('late probes cannot repaint a new model or an ended session', async t => {

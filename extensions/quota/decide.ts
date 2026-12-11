@@ -1,4 +1,5 @@
 import type { Snapshot } from './footer.ts';
+import { isLocalModel } from './local-router.ts';
 import { detectSubscriptions } from './subscriptions.ts';
 
 export const quotaFreshFor = 300_000;
@@ -37,9 +38,10 @@ export function alternatives(models: readonly CatalogModel[], verdicts: Readonly
   const local = new Set<string>();
   // Grouped per subscription so an overview can summarise and a single-provider answer can list IDs.
   const subscription = new Map<string, Set<string>>();
-  for (const { provider, id } of models) {
+  for (const model of models) {
+    const { provider, id } = model;
     if (!/^[A-Za-z0-9][A-Za-z0-9._+:/-]{0,255}$/.test(id) || id.includes('://')) continue;
-    if (provider === 'llama.cpp') local.add(`${provider}/${id}`);
+    if (isLocalModel(model)) local.add(`${provider}/${id}`);
     else if (catalog.some(entry => entry.provider === provider && entry.kind === 'subscription') &&
         verdicts.get(provider)?.status === 'usable') {
       subscription.set(provider, (subscription.get(provider) ?? new Set()).add(`${provider}/${id}`));

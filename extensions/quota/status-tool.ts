@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import { Type } from 'typebox';
 import type { Snapshot } from './footer.ts';
 import { alternatives, decide, quotaFreshFor, type CatalogModel, type Verdict } from './decide.ts';
-import type { RouterReachability } from './local-router.ts';
+import { isLocalModel, type RouterReachability } from './local-router.ts';
 import { detectSubscriptions } from './subscriptions.ts';
 
 const catalog = detectSubscriptions(new Set());
@@ -79,26 +79,37 @@ export function registerQuotaStatus(
     ],
     parameters: Type.Object({
       provider: Type.Optional(Type.String({
-        description: `One of ${catalog.map(entry => entry.provider).join(', ')}, llama.cpp. Omit for the overview and model alternatives.`,
+        description: `A local provider or one of ${catalog.map(entry => entry.provider).join(', ')}. Omit for the overview and model alternatives.`,
       })),
     }),
     async execute(_toolCallId, { provider }, signal, _onUpdate, ctx) {
       const overview = provider === undefined;
-      const localOnly = provider === 'llama.cpp';
-      const selected = overview ? catalog : catalog.filter(entry => entry.provider === provider);
-      if (!selected.length && !localOnly) return reply('Quota status is not supported for the requested provider.');
-
       let listed: readonly CatalogModel[] = [];
-      if (overview || localOnly) {
-        try { listed = models(ctx); } catch { /* An unavailable catalog does not affect quota readings. */ }
+      try { listed = models(ctx); } catch { /* An unavailable catalog does not affect quota readings. */ }
+      if (!overview) listed = listed.filter(model => model.provider === provider);
+      const current = ctx.model;
+      if (current && (overview || current.provider === provider) && isLocalModel(current) &&
+          !listed.some(model => model.provider === current.provider && model.id === current.id && isLocalModel(model))) {
+        listed = [...listed, current];
       }
-      const localModels = listed.filter(model => model.provider === 'llama.cpp');
-      const showRouter = localOnly || (overview && (localModels.length > 0 || ctx.model?.provider === 'llama.cpp'));
-      const readRouter = async (): Promise<RouterReachability> => {
-        try { return await router?.(localModels, ctx, signal) ?? 'unknown'; }
+      const localGroups = new Map<string, CatalogModel[]>();
+      for (const model of listed) {
+        if (isLocalModel(model)) {
+          const group = localGroups.get(model.provider) ?? [];
+          group.push(model);
+          localGroups.set(model.provider, group);
+        }
+      }
+      if (provider === 'llama.cpp' && !localGroups.has(provider)) localGroups.set(provider, []);
+      // An explicit local-provider query must not use stored subscription credentials.
+      const selected = overview ? catalog : localGroups.size ? [] : catalog.filter(entry => entry.provider === provider);
+      if (!overview && !selected.length && !localGroups.size) return reply('Quota status is not supported for the requested provider.');
+
+      const readRouter = async (group: CatalogModel[]): Promise<RouterReachability> => {
+        try { return await router?.(group, ctx, signal) ?? 'unknown'; }
         catch { return 'unknown'; }
       };
-      const [readings, routerStatus] = await Promise.all([
+      const [readings, routers] = await Promise.all([
         Promise.all(selected.map(async entry => {
           try {
             if (!await connected(entry.provider, ctx)) return { entry, disconnected: true };
@@ -107,7 +118,7 @@ export function registerQuotaStatus(
             return { entry }; // Credential and provider errors are private.
           }
         })),
-        showRouter ? readRouter() : undefined,
+        Promise.all([...localGroups].map(async ([name, group]) => `${name} router: ${await readRouter(group)}`)),
       ]);
       const at = now();
       const verdicts = new Map<string, Verdict>();
@@ -128,8 +139,8 @@ export function registerQuotaStatus(
           ? `exhausted (resets in ${quotaDuration(verdict.resetAt - at)})` : verdict.status;
         lines.push(`${entry.name}: ${summary}${detail === 'quota unknown' ? '' : `; ${detail}`}`);
       }
-      const choices = alternatives(listed, verdicts);
-      if (routerStatus) lines.push(`llama.cpp router: ${routerStatus}`);
+      const choices = alternatives(overview ? listed : listed.filter(isLocalModel), verdicts);
+      lines.push(...routers);
       if (choices.local.length) lines.push(`Local candidates: ${choices.local.join(', ')}`);
       if (choices.subscription.length) {
         // Model IDs come from Pi itself (`pi --list-models <provider>`); this line only says which are usable.

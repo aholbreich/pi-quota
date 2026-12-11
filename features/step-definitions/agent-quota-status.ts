@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
+import type { CatalogModel } from '../../extensions/quota/decide.ts';
 import type { RouterReachability } from '../../extensions/quota/local-router.ts';
 import type { Snapshot } from '../../extensions/quota/footer.ts';
 import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
@@ -18,9 +19,11 @@ interface StatusWorld {
   unreadable?: string;
   tool?: ToolDefinition<any, any>;
   reads?: string[];
+  connectionChecks?: string[];
+  localProvider?: string;
   quotaStatus?: string;
   serializedResult?: string;
-  models?: { provider: string; id: string }[];
+  models?: CatalogModel[];
   router?: RouterReachability;
 }
 
@@ -73,6 +76,12 @@ Given('Pi lists these models:', function (this: StatusWorld, table: DataTable) {
   });
 });
 
+Given("Pi lists the local model {string} served from the developer's own machine", function (this: StatusWorld, name: string) {
+  const slash = name.indexOf('/');
+  this.localProvider = name.slice(0, slash);
+  this.models = [{ provider: this.localProvider, id: name.slice(slash + 1), baseUrl: 'http://127.0.0.1:8081/v1' }];
+});
+
 Given('the quota status observes that the local router is {string}', function (this: StatusWorld, status: RouterReachability) {
   this.router = status;
 });
@@ -80,6 +89,8 @@ Given('the quota status observes that the local router is {string}', function (t
 async function loadTool(world: StatusWorld): Promise<ToolDefinition<any, any>> {
   const reads: string[] = [];
   world.reads = reads;
+  const connectionChecks: string[] = [];
+  world.connectionChecks = connectionChecks;
   const { registerQuotaStatus } = await import('../../extensions/quota/status-tool.ts');
   const pi: Pick<ExtensionAPI, 'registerTool'> = {
     registerTool(tool) {
@@ -101,7 +112,10 @@ async function loadTool(world: StatusWorld): Promise<ToolDefinition<any, any>> {
       email,
     };
     return privateSnapshot;
-  }, async provider => world.connected?.has(provider) ?? false, {
+  }, async provider => {
+    connectionChecks.push(provider);
+    return world.connected?.has(provider) ?? false;
+  }, {
     now: () => now, models: () => world.models ?? [], router: async () => world.router ?? 'unknown',
   });
   assert.ok(world.tool, 'quota_status was not registered');
@@ -113,7 +127,7 @@ async function ask(world: StatusWorld, provider?: string): Promise<void> {
   const result = await tool.execute('quota-test', provider === undefined ? {} : { provider }, undefined,
     undefined, {} as ExtensionToolContext);
   const expected = catalog.filter(entry => world.connected?.has(entry.provider) &&
-    (provider === undefined || provider === entry.provider)).map(entry => entry.provider);
+    (provider === undefined || (provider === entry.provider && provider !== world.localProvider))).map(entry => entry.provider);
   assert.deepEqual(world.reads?.sort(), expected.sort());
   world.quotaStatus = result.content.flatMap(item => item.type === 'text' ? [item.text] : []).join('\n');
   world.serializedResult = JSON.stringify(result);
@@ -189,6 +203,15 @@ Then('the quota status lists {string} as a local candidate', function (this: Sta
 
 Then('the quota status reports the local router as {string}', function (this: StatusWorld, reachability: string) {
   assert.equal(statusFor(this, 'llama.cpp router'), `llama.cpp router: ${reachability}`);
+});
+
+Then('the quota status reports the {string} router as {string}', function (this: StatusWorld, provider: string, reachability: string) {
+  assert.equal(statusFor(this, `${provider} router`), `${provider} router: ${reachability}`);
+});
+
+Then('no quota snapshot is requested for the {string}', function (this: StatusWorld, name: string) {
+  assert.ok(!this.connectionChecks?.includes(providerFor(name)));
+  assert.ok(!this.reads?.includes(providerFor(name)));
 });
 
 Then('the quota status contains no access token', function (this: StatusWorld) {

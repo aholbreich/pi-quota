@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { renderQuotaRow } from './footer.ts';
 import { createModelFooter } from './model-footer.ts';
-import { probeLocalRouter, renderRouterRow, type RouterReachability } from './local-router.ts';
+import { isLocalModel, localHealthUrl, probeLocalRouter, renderRouterRow, type RouterReachability } from './local-router.ts';
 import { isQuotaConnected } from './quota-readers.ts';
 import { readSharedQuota } from './disk-cache.ts';
 import { quotaService, type Cache } from './quota-service.ts';
@@ -20,24 +20,42 @@ export function registerQuotaFooter(pi: ExtensionAPI, read = readSharedQuota, ca
     status: RouterReachability; pending: boolean;
   } } | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
-  let toolProbe: { baseUrl: string; at: number; status: Promise<RouterReachability>; controller: AbortController } | undefined;
+  const toolProbes = new Map<string, { at: number; status: Promise<RouterReachability>; controller: AbortController }>();
 
   registerQuotaStatus(pi, quota.get, isQuotaConnected, { router: readRouter });
   registerQuotaCommand(pi, quota, isQuotaConnected);
 
   async function readRouter(models: readonly CatalogModel[], ctx: ExtensionContext, signal?: AbortSignal): Promise<RouterReachability> {
     if (signal?.aborted) return 'unknown';
-    // If the footer is checking the current router, report its latest state without extra traffic.
-    if (active?.router) return active.router.status;
-    const endpoints = new Map(models.filter(model => model.baseUrl).map(model => [model.baseUrl, model]));
-    const model = ctx.model?.provider === 'llama.cpp' ? ctx.model : endpoints.size === 1 ? endpoints.values().next().value : undefined;
-    if (!model?.baseUrl) return 'unknown';
+    const provider = models[0]?.provider;
+    const current = ctx.model;
+    const selected = current && current.provider === provider && isLocalModel(current) ? current : undefined;
+    const selectedEndpoint = selected && localHealthUrl(selected)?.href;
+    const footerRouter = active?.router;
+    if (selected && footerRouter?.model.provider === provider && localHealthUrl(footerRouter.model)?.href === selectedEndpoint) {
+      return footerRouter.status;
+    }
+    // With no selected endpoint, don't guess between multiple routers for the same provider.
+    const endpoints = new Map<string, CatalogModel>();
+    for (const model of models) {
+      const url = localHealthUrl(model);
+      if (url) endpoints.set(url.href, model);
+    }
+    const endpoint = selected ? selectedEndpoint : endpoints.size === 1 ? endpoints.keys().next().value : undefined;
+    const model = selected ?? (endpoint && endpoints.get(endpoint));
+    if (!endpoint || !model) return 'unknown';
     const at = Date.now();
-    if (toolProbe?.baseUrl === model.baseUrl && at >= toolProbe.at && at - toolProbe.at < footerInterval) return toolProbe.status;
-    toolProbe?.controller.abort();
+    for (const [key, reading] of toolProbes) {
+      if (at < reading.at || at - reading.at >= footerInterval) {
+        reading.controller.abort();
+        toolProbes.delete(key);
+      }
+    }
+    const cached = toolProbes.get(endpoint);
+    if (cached) return cached.status;
     const controller = new AbortController();
     const status = Promise.resolve().then(() => probe(model, controller.signal)).catch(() => 'unknown' as const);
-    toolProbe = { baseUrl: model.baseUrl, at, status, controller };
+    toolProbes.set(endpoint, { at, status, controller });
     return status;
   }
 
@@ -69,7 +87,7 @@ export function registerQuotaFooter(pi: ExtensionAPI, read = readSharedQuota, ca
     ctx.ui.setFooter((tui, theme, data) => {
       repaint = () => tui.requestRender();
       const footer = createModelFooter(ctx, pi, theme, data, width => {
-        if (active?.router) return renderRouterRow(active.router.status, (c, s) => theme.fg(c, s), width);
+        if (active?.router) return renderRouterRow(active.router.status, (c, s) => theme.fg(c, s), width, active.provider);
         const provider = quotaFor();
         return provider
           ? renderQuotaRow(provider, quota.peek(provider), Date.now(), (c, s) => theme.fg(c, s), width)
@@ -85,7 +103,7 @@ export function registerQuotaFooter(pi: ExtensionAPI, read = readSharedQuota, ca
     active?.router?.controller.abort();
     active = { provider: model?.provider ?? '', ctx };
     // RPC exposes UI prompts but does not render a footer.
-    if (ctx.mode === 'tui' && model?.provider === 'llama.cpp') {
+    if (ctx.mode === 'tui' && model && isLocalModel(model)) {
       active.router = { model, controller: new AbortController(), status: 'unknown', pending: false };
     }
     void update();
@@ -99,8 +117,8 @@ export function registerQuotaFooter(pi: ExtensionAPI, read = readSharedQuota, ca
   pi.on('model_select', (event, ctx) => select(event.model, ctx));
   pi.on('session_shutdown', () => {
     clearInterval(timer);
-    toolProbe?.controller.abort();
-    toolProbe = undefined;
+    for (const reading of toolProbes.values()) reading.controller.abort();
+    toolProbes.clear();
     active?.router?.controller.abort();
     if (repaint) active?.ctx.ui.setFooter(undefined);
     active = undefined;

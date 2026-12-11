@@ -65,6 +65,28 @@ Feature: Agent quota status
     Then the quota status reports the local router as "reachable"
     And the quota status lists "llama.cpp/local-qwen3.6-35b-a3b" as a local candidate
 
+  Scenario: A provider served from the developer's own machine counts as a local candidate
+    Given Pi lists the local model "local-qwen4/qwen4-35b-a3b" served from the developer's own machine
+    And the quota status observes that the local router is "reachable"
+    When the agent asks for the quota status
+    Then the quota status lists "local-qwen4/qwen4-35b-a3b" as a local candidate
+    And the quota status reports the "local-qwen4" router as "reachable"
+
+  Scenario: The agent can ask about a local provider served from the developer's own machine
+    Given Pi lists the local model "local-qwen4/qwen4-35b-a3b" served from the developer's own machine
+    And the quota status observes that the local router is "offline"
+    When the agent asks for the quota status of "local-qwen4"
+    Then the quota status reports the "local-qwen4" router as "offline"
+    And the quota status lists "local-qwen4/qwen4-35b-a3b" as a local candidate
+
+  Scenario: A local override is checked without reading the subscription's quota
+    Given the developer is signed in to the "openai-codex" provider
+    And Pi lists the local model "openai-codex/gpt-6.2-astra" served from the developer's own machine
+    And the quota status observes that the local router is "reachable"
+    When the agent asks for the quota status of "openai-codex"
+    Then the quota status reports the "openai-codex" router as "reachable"
+    And no quota snapshot is requested for the "ChatGPT Codex subscription"
+
   Scenario: The quota status contains no secrets
     Given the developer is signed in to the "github-copilot" provider
     When the agent asks for the quota status

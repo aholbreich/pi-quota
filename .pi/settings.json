@@ -1,6 +1,20 @@
 {
   "packages": [
-    { "source": "npm:@aholbreich/pi-quota", "extensions": [] },
-    ".."
+    {
+      "source": "npm:@aholbreich/pi-quota",
+      "extensions": []
+    },
+    {
+      "source": "npm:@ogulcancelik/pi-herdr",
+      "extensions": [],
+      "skills": []
+    },
+    {
+      "source": "npm:pi-herdsman",
+      "extensions": [],
+      "skills": []
+    },
+    "..",
+    "npm:pi-subagents"
   ]
 }

@@ -4,10 +4,22 @@ import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
 
-const local = { provider: 'llama.cpp', id: 'local-qwen3.6-35b-a3b' };
+type Model = { provider: string; id: string; baseUrl?: string };
+const local: Model = { provider: 'llama.cpp', id: 'local-qwen3.6-35b-a3b' };
 const colours = new Map([['success', 32], ['error', 31], ['dim', 90]]);
 const style = (colour: string, text: string) => `\x1b[${colours.get(colour) ?? 39}m${text}\x1b[39m`;
-interface RouterWorld { reachability: 'reachable' | 'offline' | 'unknown'; lines: string[] }
+interface RouterWorld { reachability: 'reachable' | 'offline' | 'unknown'; lines: string[]; routerModel?: Model }
+
+function setModel(world: RouterWorld, name: string, baseUrl: string) {
+  const slash = name.indexOf('/');
+  world.routerModel = { provider: name.slice(0, slash), id: name.slice(slash + 1), baseUrl };
+}
+Given("the current model is {string} served from the developer's own machine", function (this: RouterWorld, name: string) {
+  setModel(this, name, 'http://127.0.0.1:8081/v1');
+});
+Given('the current model is {string} served from elsewhere', function (this: RouterWorld, name: string) {
+  setModel(this, name, 'https://models.example.invalid/v1');
+});
 
 Given('the router reachability is {string}', function (this: RouterWorld, value: RouterWorld['reachability']) {
   this.reachability = value;
@@ -21,7 +33,7 @@ async function display(world: RouterWorld, switchTo?: string) {
   const handlers = new Map<string, (...args: any[]) => void>();
   const pi = { registerTool() {}, registerCommand() {}, on: (event: string, handler: (...args: any[]) => void) => handlers.set(event, handler) };
   let render: ((width: number) => string[]) | undefined;
-  const ctx = { hasUI: true, mode: 'tui', cwd: '/work', model: local,
+  const ctx = { hasUI: true, mode: 'tui', cwd: '/work', model: world.routerModel ?? local,
     sessionManager: { getEntries: () => [], getSessionId: () => 'bdd', getLeafId: () => null, getSessionName: () => undefined },
     getContextUsage: () => undefined,
     ui: { setFooter(factory?: (...args: any[]) => { render: typeof render; dispose(): void }) {
@@ -47,7 +59,7 @@ async function display(world: RouterWorld, switchTo?: string) {
   } finally { handlers.get('session_shutdown')?.({}, context); }
 }
 
-When('the local model footer is displayed', async function (this: RouterWorld) { await display(this); });
+When('the model footer is displayed', async function (this: RouterWorld) { await display(this); });
 When('the developer switches to a model on the {string}', async function (this: RouterWorld, name: string) {
   const subscription = detectSubscriptions(new Set()).find(entry => entry.name === name);
   assert.ok(subscription);

@@ -51,19 +51,19 @@ window, directly beneath the model name and aligned with it on the right:
 - **`quota unknown`:** the quota could not be read. Unknown never counts as exhausted.
 - **`12m old`:** the last reading is older than the refresh interval.
 
-For a `llama.cpp` model, the quota row shows router reachability instead of quota:
-`llama.cpp ● router` (reachable), `llama.cpp ○ router offline` (connection failed or timed out),
-or `llama.cpp ? router` (not yet checked or inconclusive). This does not check whether a model
-is loaded or start inference.
+For a local model, the quota row shows router reachability instead of quota, using the model's
+provider name (for example, `local-qwen4 ● router`). A solid dot means reachable, a hollow dot
+means the connection failed or timed out, and `?` means not yet checked or inconclusive. This
+neither checks whether a model is loaded nor starts inference.
 
-In the interactive terminal UI, pi-quota checks at startup, on model selection and once a minute while a
-`llama.cpp` model is active. It uses the active model's base URL from Pi's catalog, which Pi configures
-through `/login llama.cpp` or `LLAMA_BASE_URL` (the Pi 1.6+ default is `http://127.0.0.1:9931`). The
-one-second, unauthenticated health check uses `/health` or `/v1/health` for Pi's usual chat base URL.
-It accepts only loopback addresses or `localhost`, does not follow redirects, and does not print the
-configured URL. Missing or nonlocal URLs, URLs containing credentials, query parameters or fragments,
-and ambiguous responses such as proxy authentication errors show unknown. A stale catalog entry may
-still point to the previous router. RPC and headless sessions do not run the footer check.
+Any provider with an HTTP(S) model base URL on `localhost` or a loopback address is detected as
+local, including custom providers. The built-in `llama.cpp` provider is still treated as local if
+its URL can't be probed. The terminal footer checks at startup, on model selection and once a
+minute while a local model is active. The one-second health check appends `/health` to the model's
+base URL (typically giving `/health` or `/v1/health`). It connects directly to loopback without
+using a proxy, sending credentials, following redirects, or printing the configured URL. URLs with credentials, query parameters or fragments are
+not probed. A server that doesn't expose a compatible health endpoint may show unknown even if it
+can serve models. RPC and headless sessions do not run the footer check.
 
 Other extensions' statuses share the quota row on the left when both fit, and move to the next
 row in narrow terminals.
@@ -111,18 +111,19 @@ Usable subscription alternatives: ChatGPT Codex subscription (openai-codex, 1 mo
 - **Without arguments:** connected providers, local router status when applicable, local model candidates,
   and usable subscriptions as alternatives. Subscription alternatives require known remaining allowance and
   name the Pi provider; the agent is told to get model IDs with `pi --list-models <provider>`.
-- **With `{"provider": "openai-codex"}`:** only that subscription. Use `{"provider": "llama.cpp"}`
-  for just the router state and local candidates.
+- **With `{"provider": "openai-codex"}`:** scope the answer to that provider. Use a local provider ID
+  such as `{"provider": "local-qwen4"}` or `{"provider": "llama.cpp"}` for its router state and local candidates.
+  When the requested provider is local, this does not read subscription quota, even for a built-in provider ID.
 - **Verdicts:** `exhausted` means a reading no more than five minutes old shows a window at 100% used
   with a future reset. If multiple windows are exhausted, the verdict reports the latest reset.
   `usable` means a fresh reading shows allowance and no reported window is exhausted. Missing,
   invalid, stale or fully expired readings give `unknown`. Account balances and local models are
   not judged by subscription windows.
 
-The tool reuses the terminal footer's router observation when available. Otherwise it can make one
-bounded health check, cached for one minute in the session. It checks the selected local model's
-endpoint, or a single configured endpoint in the catalog if no local model is selected. With no
-unambiguous endpoint, it reports unknown. A local candidate is a catalog entry, not a guarantee that
+The tool reuses the terminal footer's observation for the same router when available. Otherwise
+it can make a bounded health check per provider, cached by endpoint for one minute in the session.
+For each provider, it checks the selected local model's endpoint or a single safe endpoint in the
+catalog. With no unambiguous endpoint, it reports unknown. A local candidate is a catalog entry, not a guarantee that
 its model is loaded or can run. Quota verdicts and alternatives are advisory: pi-quota neither blocks
 requests nor changes the selected model.
 
