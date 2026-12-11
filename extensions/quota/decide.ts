@@ -1,10 +1,10 @@
-import type { Snapshot } from './footer.ts';
 import { isLocalModel } from './local-router.ts';
-import { detectSubscriptions } from './subscriptions.ts';
+import { providers as registry } from './providers/index.ts';
+import type { Snapshot } from './snapshot.ts';
 
 export const quotaFreshFor = 300_000;
-type Catalog = readonly { provider: string; kind: string }[];
-const providers: Catalog = detectSubscriptions(new Set());
+type Catalog = readonly { provider: string; kind: string; windowLabels?: readonly string[] }[];
+const providers: Catalog = registry.map(({ id, kind, windowLabels }) => ({ provider: id, kind, windowLabels }));
 export type Verdict = { status: 'usable' | 'unknown' } | { status: 'exhausted'; resetAt: number };
 
 /**
@@ -17,7 +17,7 @@ export function decide(provider: string, snapshot: Snapshot | undefined, now: nu
   if (!entry || !snapshot || !Number.isFinite(snapshot.at) || snapshot.at > now || now - snapshot.at > quotaFreshFor) {
     return { status: 'unknown' };
   }
-  const labels = provider === 'github-copilot' ? ['M'] : provider === 'xai' ? ['W', 'M'] : ['5h', 'W'];
+  const labels = entry.windowLabels ?? [];
   const windows = snapshot.windows;
   if (!Array.isArray(windows) || !windows.every(w => w && labels.includes(w.label) && Number.isFinite(w.resetAt) &&
       Number.isFinite(w.used) && w.used >= 0 && w.used <= 100)) return { status: 'unknown' };

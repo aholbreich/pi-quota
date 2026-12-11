@@ -1,5 +1,5 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
-import type { Snapshot } from './footer.ts';
+import type { Snapshot } from './snapshot.ts';
 
 export type Reader = (provider: string, ctx: ExtensionContext) => Promise<Snapshot | undefined>;
 export type Cache = Map<string, { attempted: number; snapshot?: Snapshot; pending?: Promise<Snapshot | undefined> }>;

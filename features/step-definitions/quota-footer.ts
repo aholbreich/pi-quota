@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
 import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui';
 import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
-import { renderFooter, renderQuotaRow, type Snapshot } from '../../extensions/quota/footer.ts';
+import { renderFooter, renderQuotaRow } from '../../extensions/quota/footer.ts';
+import type { Snapshot } from '../../extensions/quota/snapshot.ts';
 
 const catalog = detectSubscriptions(new Set());
 const NOW = Date.UTC(2026, 0, 1, 12);

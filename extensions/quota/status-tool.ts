@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import type { Snapshot } from './footer.ts';
+import type { Snapshot } from './snapshot.ts';
 import { alternatives, decide, quotaFreshFor, type CatalogModel, type Verdict } from './decide.ts';
 import { isLocalModel, type RouterReachability } from './local-router.ts';
 import { detectSubscriptions } from './subscriptions.ts';

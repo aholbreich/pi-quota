@@ -40,6 +40,7 @@ Subscriptions to consider at start.
 | `claude-code` | Claude subscription | subscription (login of the Claude CLI, not Pi's own Anthropic login) |
 | `openai-codex` | ChatGPT Codex subscription | subscription |
 | `github-copilot` | GitHub Copilot subscription | subscription |
+| `xai` | Grok subscription | subscription |
 | `deepseek` | DeepSeek account balance | account balance |
 
 Local models (`llama.cpp`) have no quota and are never shown as limited.
@@ -56,12 +57,21 @@ Local models (`llama.cpp`) have no quota and are never shown as limited.
 ## Layout
 
 ```text
-extensions/quota/          extension entry (index.ts) and modules
-features/                  Gherkin specifications
-features/step-definitions/ Cucumber step definitions (TypeScript)
-tests/                     node:test unit tests
-docs/                      guidelines
+extensions/quota/                  extension entry (index.ts) and modules
+extensions/quota/providers/        one module per provider, registry in index.ts
+extensions/quota/providers/shared/ Provider interface, HTTP, parsing and credential helpers
+features/                          Gherkin specifications
+features/step-definitions/         Cucumber step definitions (TypeScript)
+tests/                             node:test unit tests
+docs/                              guidelines
 ```
+
+## Adding a provider
+
+Add `extensions/quota/providers/<pi-provider-id>.ts` that exports a `Provider` (name, footer name, kind, window
+labels, credential lookup, quota reader) and list it in `providers/index.ts`. Footer, `/quota`, quota status,
+exhaustion and the shared cache all read from that registry; no other module names providers. Use the helpers in
+`providers/shared/` (`http.ts`, `parse.ts`, `credentials.ts`) rather than your own fetch or file reads.
 
 ## Sub Agents
 

@@ -1,27 +1,10 @@
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
-
-interface UsageWindow {
-  label: string;
-  used: number;
-  resetAt: number;
-}
-
-export interface Snapshot {
-  at: number;
-  windows?: UsageWindow[];
-  balance?: { amount: number; currency: string };
-}
+import { providerById } from './providers/index.ts';
+import type { Snapshot, UsageWindow } from './snapshot.ts';
 
 type Colour = 'success' | 'warning' | 'error' | 'dim';
 type Foreground = (color: Colour, s: string) => string;
 
-const names = new Map([
-  ['claude-code', 'Claude'],
-  ['openai-codex', 'Codex'],
-  ['github-copilot', 'Copilot'],
-  ['xai', 'Grok'],
-  ['deepseek', 'DeepSeek'],
-]);
 const minute = 60_000;
 const barWidth = 8;
 const staleAfter = 5 * minute;
@@ -73,7 +56,7 @@ export function renderFooter(
   now: number,
   fg: Foreground,
 ): string {
-  const name = names.get(provider);
+  const name = providerById(provider)?.footerName;
   if (!name) return '';
   if (!snapshot) return `${name} quota unknown`;
 
@@ -145,7 +128,7 @@ export function renderQuotaRow(
   fg: (color: Colour | 'accent', s: string) => string,
   width: number,
 ): string {
-  const name = names.get(provider);
+  const name = providerById(provider)?.footerName;
   if (!name || !Number.isFinite(width) || width < 1) return '';
 
   const columns = Math.floor(width);

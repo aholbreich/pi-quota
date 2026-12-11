@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import type { Snapshot } from './footer.ts';
+import type { Snapshot } from './snapshot.ts';
 import type { QuotaService } from './quota-service.ts';
 import { quotaDuration, remainingAllowance, windowNames } from './status-tool.ts';
 import { detectSubscriptions } from './subscriptions.ts';

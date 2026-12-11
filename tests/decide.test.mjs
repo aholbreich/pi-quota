@@ -48,7 +48,7 @@ test('alternatives are deduplicated safe catalog IDs; local candidates do not im
 });
 
 test('the subscription catalog can be injected', () => {
-  const catalog = [{ provider: 'example', kind: 'subscription' }, { provider: 'prepaid', kind: 'account balance' }];
+  const catalog = [{ provider: 'example', kind: 'subscription', windowLabels: ['5h', 'W'] }, { provider: 'prepaid', kind: 'account balance' }];
   assert.deepEqual(decide('example', { at: now, windows: [window] }, now, catalog), { status: 'exhausted', resetAt: window.resetAt });
   assert.deepEqual(decide('openai-codex', snapshot, now, catalog), { status: 'unknown' });
   assert.deepEqual(decide('prepaid', undefined, now, catalog), { status: 'usable' });

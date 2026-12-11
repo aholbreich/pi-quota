@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { ExtensionAPI, ExtensionCommandContext, RegisteredCommand } from '@earendil-works/pi-coding-agent';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
-import type { Snapshot } from '../../extensions/quota/footer.ts';
+import type { Snapshot } from '../../extensions/quota/snapshot.ts';
 import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
 
 const catalog = detectSubscriptions(new Set());

@@ -1,29 +1,28 @@
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { getAgentDir, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import type { Snapshot } from './footer.ts';
+import { providerById, type Provider } from './providers/index.ts';
 import { readQuota } from './quota-readers.ts';
+import type { Snapshot } from './snapshot.ts';
 
 const ttl = 5 * 60_000;
-const providers = new Set(['claude-code', 'github-copilot', 'openai-codex', 'xai', 'deepseek']);
 
 function validTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 8.64e15;
 }
 
 // Reconstruct at both boundaries. Never stringify an object supplied by a provider or trust disk JSON.
-function clean(provider: string, value: Snapshot | undefined): Snapshot | undefined {
+function clean(provider: Provider, value: Snapshot | undefined): Snapshot | undefined {
   if (!validTime(value?.at)) return;
   const { at, balance, windows } = value;
-  if (provider === 'deepseek') {
+  if (provider.kind === 'account balance') {
     if (balance && Number.isFinite(balance.amount) && ['CNY', 'USD'].includes(balance.currency)) {
       return { at, balance: { currency: balance.currency, amount: balance.amount } };
     }
   } else if (Array.isArray(windows) && windows.length > 0 && windows.length <= 2) {
-    const labels = provider === 'github-copilot' ? ['M'] : provider === 'xai' ? ['W', 'M'] : ['5h', 'W'];
+    const labels = provider.windowLabels;
     if (windows.every(w => w && labels.includes(w.label) && Number.isFinite(w.used) && w.used >= 0 && w.used <= 100 && validTime(w.resetAt))) {
       return { at, windows: windows.map(({ label, used, resetAt }) => ({ label, used, resetAt })) };
     }
@@ -66,11 +65,12 @@ async function cacheFile(): Promise<string | undefined> {
  * A crashed reader leaves only a five-minute lease, and a late reader can't overwrite its successor. */
 export function createSharedQuotaReader(read = readQuota, now = Date.now) {
   return async (provider: string, ctx: ExtensionContext): Promise<Snapshot | undefined> => {
-    if (!providers.has(provider)) return;
+    const entry = providerById(provider);
+    if (!entry) return;
     let previous: Snapshot | undefined;
     try {
-      const key = provider !== 'claude-code' ? provider : provider + ':' + createHash('sha256')
-        .update(resolve(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'))).digest('hex');
+      const scope = entry.cacheScope?.();
+      const key = scope === undefined ? provider : provider + ':' + createHash('sha256').update(scope).digest('hex');
       const file = await cacheFile();
       if (!file) return;
       const { DatabaseSync } = await import('node:sqlite');
@@ -88,14 +88,14 @@ export function createSharedQuotaReader(read = readQuota, now = Date.now) {
         while (true) {
           const row = get.get(key);
           if (typeof row?.snapshot === 'string') {
-            try { previous = clean(provider, JSON.parse(row.snapshot)); } catch { /* corrupt cache */ }
+            try { previous = clean(entry, JSON.parse(row.snapshot)); } catch { /* corrupt cache */ }
           }
           if (claim.changes) break;
           if (!row?.pending || previous || performance.now() >= deadline || ctx.signal?.aborted) return previous;
           await delay(50);
         }
         let fresh: Snapshot | undefined;
-        try { fresh = clean(provider, await read(provider, ctx)); } catch { /* cache failures, not their messages */ }
+        try { fresh = clean(entry, await read(provider, ctx)); } catch { /* cache failures, not their messages */ }
         db.prepare(`UPDATE quota SET pending=0, snapshot=coalesce(?,snapshot) WHERE key=? AND attempted=?`)
           .run(fresh ? JSON.stringify(fresh) : null, key, attempted);
         return fresh ?? previous;

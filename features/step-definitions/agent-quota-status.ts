@@ -3,7 +3,7 @@ import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from '@earend
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
 import type { CatalogModel } from '../../extensions/quota/decide.ts';
 import type { RouterReachability } from '../../extensions/quota/local-router.ts';
-import type { Snapshot } from '../../extensions/quota/footer.ts';
+import type { Snapshot } from '../../extensions/quota/snapshot.ts';
 import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
 
 const catalog = detectSubscriptions(new Set());
