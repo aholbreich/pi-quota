@@ -5,7 +5,7 @@ status: open
 priority: high
 type: bug
 created_at: 2026-12-11T22:03:25Z
-updated_at: 2026-12-11T22:03:25Z
+updated_at: 2026-12-11T23:04:51Z
 created_by: human
 assignee: null
 depends_on: []
@@ -18,8 +18,8 @@ tags:
   - disk-cache
   - diagnostics
 references:
-  - extensions/quota/disk-cache.ts
   - tests/disk-cache.test.mjs
+  - src/runtime/disk-cache.ts
 ---
 
 ## Description
@@ -103,3 +103,7 @@ Propose the simplest design that works on DevPod and keeps "unknown is not exhau
   is called once and its snapshot is returned.
 - Diagnose output covered by a scenario; no secrets in it.
 - README: short note on the cache and on the diagnose output.
+
+## Notes
+
+- 2026-12-11T23:04:51Z [claude] note: Code moved to src/ (task-ia6): disk-cache.ts is now src/runtime/disk-cache.ts, split into ownedProfile/safeAncestry/privateCacheFile/cacheFile and readThrough/awaitPeer; behavior unchanged. The refresh interval is now core/snapshot.ts refreshInterval. Paths in the Root cause section refer to the old layout.

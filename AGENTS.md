@@ -57,21 +57,37 @@ Local models (`llama.cpp`) have no quota and are never shown as limited.
 ## Layout
 
 ```text
-extensions/quota/                  extension entry (index.ts) and modules
-extensions/quota/providers/        one module per provider, registry in index.ts
-extensions/quota/providers/shared/ Provider interface, HTTP, parsing and credential helpers
-features/                          Gherkin specifications
-features/step-definitions/         Cucumber step definitions (TypeScript)
-tests/                             node:test unit tests
-docs/                              guidelines
+src/index.ts             extension entry: wiring only (events, shared quota service, registrations)
+src/core/                pure rules and wording: snapshot, verdict, formatting, local-model detection
+src/providers/           one module per provider; index.ts is the registry and the only way in
+src/providers/shared/    Provider interface, HTTP, parsing and credential helpers
+src/runtime/             quota service (in memory), shared disk cache, local router probe
+src/surfaces/            what Pi shows: footer, /quota, quota_status
+features/                Gherkin specifications
+features/step-definitions/ Cucumber step definitions (TypeScript)
+tests/                   node:test unit tests
+docs/                    guidelines
 ```
+
+Dependencies point inwards: `core` <- `providers` <- `runtime` <- `surfaces` <- `index.ts`. `core` imports
+nothing outside `core`, not even Node or Pi types. `.dependency-cruiser.cjs` enforces this and the I/O
+boundaries below; when a rule blocks you, move the code to the right layer rather than loosening the rule.
+
+## Checks
+
+- `npm run check`: strict TypeScript, ESLint (async safety, sonarjs, complexity 15, 60 lines per function,
+  nesting depth 4), layer rules (dependency-cruiser) and unused code (knip).
+- `npm run verify`: `check`, unit tests, scenarios and a smoke test of the packed npm package. CI, publish
+  and `npm version` run this. Run it before you call a change done.
+- Split a function that breaks a limit; don't raise the limit or disable the rule inline.
 
 ## Adding a provider
 
-Add `extensions/quota/providers/<pi-provider-id>.ts` that exports a `Provider` (name, footer name, kind, window
-labels, credential lookup, quota reader) and list it in `providers/index.ts`. Footer, `/quota`, quota status,
+Add `src/providers/<pi-provider-id>.ts` that exports a `Provider` (name, footer name, kind, window labels,
+credential lookup, quota reader) and list it in `src/providers/index.ts`. Footer, `/quota`, quota status,
 exhaustion and the shared cache all read from that registry; no other module names providers. Use the helpers in
-`providers/shared/` (`http.ts`, `parse.ts`, `credentials.ts`) rather than your own fetch or file reads.
+`providers/shared/` (`http.ts`, `parse.ts`, `credentials.ts`): the checks reject `fetch` and file access anywhere
+else.
 
 ## Sub Agents
 

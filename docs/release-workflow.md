@@ -24,10 +24,10 @@ git push --follow-tags
 |------|------|-------|
 | Determine bump | Reads commits since the last `v*` tag: `feat:` → minor, `fix:` → patch, `!` or a `BREAKING CHANGE:` footer → major | `scripts/determine-version.js` |
 | Draft notes | Markdown grouped by conventional-commit type | `scripts/release-notes.js` |
-| Validate | Blocks unless on `main` with a clean tree, then runs type checks and all tests | `preversion` (`scripts/pre-version.js`) |
+| Validate | Blocks unless on `main` with a clean tree, then runs `npm run verify` (checks, tests, packed-package smoke test) | `preversion` (`scripts/pre-version.js`) |
 | Bump + tag | `npm version` updates `package.json` and creates the `vX.Y.Z` tag | Built-in |
 | Changelog gate | Fails the bump if `CHANGELOG.md` has no section for the new version | `version` (`scripts/changelog-section.js`) |
-| Publish | A pushed `v*.*.*` tag runs CI: tag/version match, `npm ci`, checks, tests, `npm pack --dry-run`, `npm publish --provenance` | `.github/workflows/publish.yml` |
+| Publish | A pushed `v*.*.*` tag runs CI: tag/version match, `npm ci`, `npm run verify`, `npm publish --provenance` | `.github/workflows/publish.yml` |
 | GitHub release | Created from the version's `CHANGELOG.md` section | `.github/workflows/publish.yml` |
 
 Publishing is skipped when the version is already on npm, so re-running a release only creates the

@@ -26,9 +26,7 @@ jobs:
       - name: Extract release notes from CHANGELOG.md
         run: node scripts/changelog-section.js > "$RUNNER_TEMP/notes.md"
       - run: npm ci
-      - run: npm run check
-      - run: npm run test:all
-      - run: npm pack --dry-run
+      - run: npm run verify
       - name: Check whether this version is already on npm
         id: npm
         run: |

@@ -4,7 +4,9 @@ import http from 'node:http';
 import https from 'node:https';
 import test from 'node:test';
 import { visibleWidth } from '@earendil-works/pi-tui';
-import { isLocalModel, probeLocalRouter, renderRouterRow } from '../extensions/quota/local-router.ts';
+import { isLocalModel } from '../src/core/local-model.ts';
+import { probeLocalRouter } from '../src/runtime/local-probe.ts';
+import { renderRouterRow } from '../src/surfaces/router-row.ts';
 
 const model = baseUrl => ({ provider: 'llama.cpp', baseUrl });
 const signal = () => new AbortController().signal;

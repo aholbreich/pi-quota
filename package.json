@@ -33,37 +33,47 @@
   },
   "pi": {
     "extensions": [
-      "./extensions/quota/index.ts"
+      "./src/index.ts"
     ]
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": "*",
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-tui": "*",
     "typebox": "*"
   },
   "devDependencies": {
     "@cucumber/cucumber": "^12.9.0",
-    "@earendil-works/pi-ai": "*",
     "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "knip": "^6.55.0",
     "tsx": "^4.22.4",
     "typebox": "*",
-    "typescript": "^5.0.0",
-    "@earendil-works/pi-tui": "*"
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
   },
   "scripts": {
-    "check": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint \"src/**/*.ts\" --max-warnings=0",
+    "arch": "depcruise --config .dependency-cruiser.cjs src",
+    "knip": "knip",
+    "check": "npm run typecheck && npm run lint && npm run arch && npm run knip",
     "test": "node --import tsx --test tests/*.test.mjs",
     "test:bdd": "cucumber-js",
     "test:all": "npm test && cucumber-js",
+    "test:package": "bash scripts/smoke-package.sh",
+    "coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include='src/**/*.ts' tests/*.test.mjs",
+    "verify": "npm run check && npm run test:all && npm run test:package",
     "release:dry": "node scripts/determine-version.js",
     "release-notes": "node scripts/release-notes.js",
-    "preversion": "node scripts/pre-version.js && npm run check && npm run test:all",
+    "preversion": "node scripts/pre-version.js && npm run verify",
     "version": "node scripts/changelog-section.js >/dev/null",
-    "prepublishOnly": "npm run check && npm run test:all"
+    "prepublishOnly": "npm run verify"
   },
   "files": [
-    "extensions",
+    "src",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

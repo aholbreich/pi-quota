@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { registerQuotaFooter } from '../extensions/quota/index.ts';
+import { registerQuota } from '../src/index.ts';
 
 const local = { provider: 'llama.cpp', id: 'qwen-local' };
 const remote = { provider: 'openai-codex', id: 'gpt' };
@@ -27,7 +27,7 @@ function setup(t, probe) {
       });
     } },
   };
-  registerQuotaFooter({ registerTool: tool => { tools[tool.name] = tool; }, registerCommand() {}, on: (event, handler) => { events[event] = handler; } },
+  registerQuota({ registerTool: tool => { tools[tool.name] = tool; }, registerCommand() {}, on: (event, handler) => { events[event] = handler; } },
     async provider => { quotaReads.push(provider); }, new Map(), probe);
   return {
     start(model, mode = 'tui') {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import quotaExtension from '../extensions/quota/index.ts';
+import quotaExtension from '../src/index.ts';
 
 test('the package entry exposes quota_status in a headless session with no account', async t => {
   const root = await mkdtemp(join(tmpdir(), 'pi-quota-headless-'));

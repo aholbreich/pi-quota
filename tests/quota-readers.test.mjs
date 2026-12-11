@@ -3,8 +3,8 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { isQuotaConnected, readQuota } from '../extensions/quota/quota-readers.ts';
-import { registerQuotaStatus } from '../extensions/quota/status-tool.ts';
+import { isQuotaConnected, readQuota } from '../src/providers/index.ts';
+import { registerQuotaStatus } from '../src/surfaces/status-tool.ts';
 
 const now = Date.parse('2026-12-02T12:00:00Z');
 const ctx = {

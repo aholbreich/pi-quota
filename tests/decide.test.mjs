@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alternatives, decide } from '../extensions/quota/decide.ts';
+import { alternatives as alternativesIn, decide as decideIn } from '../src/core/decide.ts';
+import { quotaCatalog } from '../src/providers/index.ts';
+
+const decide = (provider, snapshot, now, catalog = quotaCatalog) => decideIn(provider, snapshot, now, catalog);
+const alternatives = (models, verdicts, catalog = quotaCatalog) => alternativesIn(models, verdicts, catalog);
 
 const now = Date.UTC(2026, 0, 1);
 const window = { label: '5h', used: 100, resetAt: now + 60_000 };

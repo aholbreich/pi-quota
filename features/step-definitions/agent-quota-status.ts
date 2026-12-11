@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
-import type { CatalogModel } from '../../extensions/quota/decide.ts';
-import type { RouterReachability } from '../../extensions/quota/local-router.ts';
-import type { Snapshot } from '../../extensions/quota/snapshot.ts';
-import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
+import type { CatalogModel } from '../../src/core/decide.ts';
+import type { RouterReachability } from '../../src/core/local-model.ts';
+import type { Snapshot } from '../../src/core/snapshot.ts';
+import { detectSubscriptions } from '../../src/providers/index.ts';
+import { present } from './support/present.ts';
 
 const catalog = detectSubscriptions(new Set());
 const now = Date.UTC(2026, 0, 1, 12);
@@ -44,14 +45,14 @@ function parseDuration(text: string): number {
 Given('these quota snapshots exist:', function (this: StatusWorld, table: DataTable) {
   this.snapshots = new Map();
   for (const row of table.hashes()) {
-    const provider = providerFor(row.subscription);
-    const label = labels.get(row.window);
-    assert.ok(label, `unknown usage window: ${row.window}`);
+    const provider = providerFor(present(row['subscription'], 'subscription'));
+    const label = labels.get(present(row['window'], 'window'));
+    assert.ok(label, `unknown usage window: ${row['window']}`);
     const snapshot = this.snapshots.get(provider) ?? { at: now, windows: [] };
     snapshot.windows!.push({
       label,
-      used: 100 - Number.parseFloat(row.remaining),
-      resetAt: now + parseDuration(row['resets-in']),
+      used: 100 - Number.parseFloat(present(row['remaining'], 'remaining')),
+      resetAt: now + parseDuration(present(row['resets-in'], 'resets-in')),
     });
     this.snapshots.set(provider, snapshot);
     (this.connected ??= new Set()).add(provider);
@@ -70,7 +71,8 @@ Given('the quota snapshot of the {string} is stale', function (this: StatusWorld
 });
 
 Given('Pi lists these models:', function (this: StatusWorld, table: DataTable) {
-  this.models = table.hashes().map(({ model }) => {
+  this.models = table.hashes().map(row => {
+    const model = present(row['model'], 'model');
     const slash = model.indexOf('/');
     return { provider: model.slice(0, slash), id: model.slice(slash + 1) };
   });
@@ -91,7 +93,7 @@ async function loadTool(world: StatusWorld): Promise<ToolDefinition<any, any>> {
   world.reads = reads;
   const connectionChecks: string[] = [];
   world.connectionChecks = connectionChecks;
-  const { registerQuotaStatus } = await import('../../extensions/quota/status-tool.ts');
+  const { registerQuotaStatus } = await import('../../src/surfaces/status-tool.ts');
   const pi: Pick<ExtensionAPI, 'registerTool'> = {
     registerTool(tool) {
       assert.equal(tool.name, 'quota_status');

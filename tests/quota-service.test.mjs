@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { quotaService } from '../extensions/quota/quota-service.ts';
+import { quotaService } from '../src/runtime/quota-service.ts';
 
 test('footer and tool join one pending read and reuse its snapshot', async () => {
   let finish, calls = 0;

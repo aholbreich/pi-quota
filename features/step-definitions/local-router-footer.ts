@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
+import { detectSubscriptions } from '../../src/providers/index.ts';
+import { present } from './support/present.ts';
 
 type Model = { provider: string; id: string; baseUrl?: string };
 const local: Model = { provider: 'llama.cpp', id: 'local-qwen3.6-35b-a3b' };
@@ -29,7 +30,7 @@ Given('the router indicator is visible for the current local model', function (t
 });
 
 async function display(world: RouterWorld, switchTo?: string) {
-  const { registerQuotaFooter } = await import('../../extensions/quota/index.ts');
+  const { registerQuota } = await import('../../src/index.ts');
   const handlers = new Map<string, (...args: any[]) => void>();
   const pi = { registerTool() {}, registerCommand() {}, on: (event: string, handler: (...args: any[]) => void) => handlers.set(event, handler) };
   let render: ((width: number) => string[]) | undefined;
@@ -44,7 +45,7 @@ async function display(world: RouterWorld, switchTo?: string) {
       render = component?.render;
     } },
   };
-  registerQuotaFooter(pi as unknown as ExtensionAPI, async () => undefined, new Map(), async () => world.reachability);
+  registerQuota(pi as unknown as ExtensionAPI, async () => undefined, new Map(), async () => world.reachability);
   const context = ctx as unknown as ExtensionContext;
   try {
     handlers.get('session_start')?.({}, context);
@@ -67,7 +68,7 @@ When('the developer switches to a model on the {string}', async function (this: 
 });
 Then('the router entry shows {string} in the {string} colour', function (this: RouterWorld, entry: string, colour: string) {
   assert.equal(this.lines.length, 3);
-  assert.equal(this.lines[2].trimStart(), style(colour, entry));
+  assert.equal(present(this.lines[2], 'router row').trimStart(), style(colour, entry));
 });
 Then('the model footer shows no router indicator', function (this: RouterWorld) {
   assert.ok(this.lines.every(line => !stripTerminalSequences(line).includes('router')));

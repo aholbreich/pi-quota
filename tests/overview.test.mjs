@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { registerQuotaCommand, renderOverview } from '../extensions/quota/overview.ts';
-import { quotaService } from '../extensions/quota/quota-service.ts';
+import { registerQuotaCommand, renderOverview } from '../src/surfaces/overview.ts';
+import { quotaService } from '../src/runtime/quota-service.ts';
 
 const now = Date.UTC(2026, 0, 1, 12);
 const minute = 60_000;

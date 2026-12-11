@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { stripVTControlCharacters as plain } from 'node:util';
 import { visibleWidth } from '@earendil-works/pi-tui';
-import { createModelFooter } from '../extensions/quota/model-footer.ts';
-import { renderQuotaRow } from '../extensions/quota/footer.ts';
+import { createModelFooter } from '../src/surfaces/model-footer.ts';
+import { renderQuotaRow } from '../src/surfaces/footer.ts';
 
 const theme = { fg: (_, text) => `\x1b[36m${text}\x1b[39m` };
 const quota = width => renderQuotaRow('openai-codex', {

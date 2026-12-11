@@ -154,9 +154,10 @@ This project follows BDD: behavior is specified in `features/*.feature` first. S
 
 ```bash
 npm install
-npm run check      # TypeScript
+npm run check      # types, lint, layer rules, unused code
 npm run test:all   # unit tests + Cucumber
-pi -e ./extensions/quota/index.ts
+npm run verify     # all of the above + the packed-package smoke test (what CI runs)
+pi -e ./src/index.ts
 ```
 
 Releases: see [docs/release-workflow.md](docs/release-workflow.md).

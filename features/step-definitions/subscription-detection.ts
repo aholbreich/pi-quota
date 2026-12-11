@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Given, When, Then } from '@cucumber/cucumber';
-import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
+import { detectSubscriptions } from '../../src/providers/index.ts';
+import { present } from './support/present.ts';
 
 interface DetectionWorld {
   connected: Set<string>;
@@ -15,7 +16,7 @@ Given('the developer is not signed in to the {string} provider', function (this:
   (this.connected ??= new Set()).delete(provider);
 });
 Given('the developer uses the local model {string}', function (this: DetectionWorld, model: string) {
-  this.connected = new Set([model.split('/')[0]]);
+  this.connected = new Set([present(model.split('/')[0], 'provider')]);
 });
 When('the extension detects subscriptions', function (this: DetectionWorld) {
   this.result = detectSubscriptions(this.connected);

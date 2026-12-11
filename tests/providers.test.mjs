@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { providerById, providers } from '../extensions/quota/providers/index.ts';
+import { providerById, providers } from '../src/providers/index.ts';
 
 test('every provider in the registry is complete and listed once', () => {
   assert.equal(new Set(providers.map(provider => provider.id)).size, providers.length);

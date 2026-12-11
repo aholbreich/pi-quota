@@ -5,7 +5,7 @@ import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { createSharedQuotaReader } from '../extensions/quota/disk-cache.ts';
+import { createSharedQuotaReader } from '../src/runtime/disk-cache.ts';
 
 const ttl = 300_000;
 const ctx = {};
@@ -119,7 +119,7 @@ test('does not follow a substituted cache directory', async t => {
 
 test('another process waits for the refresh owner instead of issuing a duplicate live read', async t => {
   await profile(t);
-  const module = new URL('../extensions/quota/disk-cache.ts', import.meta.url).href;
+  const module = new URL('../src/runtime/disk-cache.ts', import.meta.url).href;
   const js = `import {createSharedQuotaReader} from ${JSON.stringify(module)};
     const read = createSharedQuotaReader(async () => {
       process.send('reading'); await new Promise(resolve => process.once('message', resolve));

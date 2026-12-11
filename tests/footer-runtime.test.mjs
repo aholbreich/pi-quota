@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { registerQuotaFooter } from '../extensions/quota/index.ts';
+import { registerQuota } from '../src/index.ts';
 
-import { renderFooter } from '../extensions/quota/footer.ts';
+import { renderFooter } from '../src/surfaces/footer.ts';
 
 test('an expired cached window no longer claims the allowance is exhausted', () => {
   const snapshot = { at: 0, windows: [{ label: 'W', used: 100, resetAt: 60000 }] };
@@ -30,7 +30,7 @@ test('the active model owns the footer, even when a previous read finishes late'
         getExtensionStatuses: () => new Map(), getAvailableProviderCount: () => 2 });
     } } }; 
   const sharedCache = new Map();
-  const bind = () => registerQuotaFooter({ registerTool() {}, registerCommand() {}, getSessionName: () => undefined, getThinkingLevel: () => 'off', on: (event, fn) => { handlers[event] = fn; } }, provider => {
+  const bind = () => registerQuota({ registerTool() {}, registerCommand() {}, getSessionName: () => undefined, getThinkingLevel: () => 'off', on: (event, fn) => { handlers[event] = fn; } }, provider => {
     requests.push(provider);
     return new Promise(resolve => { finish = resolve; });
   }, sharedCache, async () => 'unknown');

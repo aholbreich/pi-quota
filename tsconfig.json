@@ -4,9 +4,18 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
-    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
+    "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["extensions/**/*.ts", "features/step-definitions/**/*.ts"]
+  "include": ["src/**/*.ts", "features/step-definitions/**/*.ts"]
 }

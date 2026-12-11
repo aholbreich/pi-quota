@@ -1,7 +1,7 @@
-import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
-import type { Snapshot } from '../../snapshot.ts';
+import type { Snapshot } from '../../core/snapshot.ts';
 
-export type QuotaReader = (ctx: ExtensionContext) => Promise<Snapshot | undefined>;
+/** Reads one quota snapshot with an already-found credential. Cancelled through `signal`. */
+type QuotaReader = (signal?: AbortSignal) => Promise<Snapshot | undefined>;
 
 /** Everything the extension knows about one provider. Add a provider by adding one module to the registry. */
 export interface Provider {

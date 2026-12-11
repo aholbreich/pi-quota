@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
 import { stripTerminalSequences, visibleWidth } from '@earendil-works/pi-tui';
-import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
-import { renderFooter, renderQuotaRow } from '../../extensions/quota/footer.ts';
-import type { Snapshot } from '../../extensions/quota/snapshot.ts';
+import { detectSubscriptions } from '../../src/providers/index.ts';
+import { renderFooter, renderQuotaRow } from '../../src/surfaces/footer.ts';
+import type { Snapshot } from '../../src/core/snapshot.ts';
+import { present } from './support/present.ts';
 
 const catalog = detectSubscriptions(new Set());
 const NOW = Date.UTC(2026, 0, 1, 12);
@@ -29,7 +30,7 @@ const SHORT_LABELS: Record<string, string> = {
 function parseDuration(text: string): number {
   assert.match(text, /^\d+[dhm]( \d+[dhm])*$/);
   const minutes: Record<string, number> = { d: 1440, h: 60, m: 1 };
-  return text.split(' ').reduce((ms, part) => ms + Number(part.slice(0, -1)) * minutes[part.slice(-1)] * MINUTE, 0);
+  return text.split(' ').reduce((ms, part) => ms + Number(part.slice(0, -1)) * present(minutes[part.slice(-1)], 'time unit') * MINUTE, 0);
 }
 
 function providerForName(name: string): string {
@@ -44,7 +45,7 @@ Given('the current model uses the {string}', function (this: FooterWorld, name: 
 });
 
 Given('the current model is the local model {string}', function (this: FooterWorld, model: string) {
-  this.provider = model.split('/')[0];
+  this.provider = present(model.split('/')[0], 'provider');
   this.now = NOW;
 });
 
@@ -53,11 +54,11 @@ Given('its quota snapshot has these usage windows:', function (this: FooterWorld
   this.snapshot = {
     at,
     windows: table.hashes().map(cells => {
-      const label = SHORT_LABELS[cells.window] ?? cells.window;
+      const window = present(cells['window'], 'window');
       return {
-        label,
-        used: Number(cells.used.replace('%', '')),
-        resetAt: at + parseDuration(cells['resets-in']),
+        label: SHORT_LABELS[window] ?? window,
+        used: Number(present(cells['used'], 'used').replace('%', '')),
+        resetAt: at + parseDuration(present(cells['resets-in'], 'resets-in')),
       };
     }),
   };
@@ -99,7 +100,7 @@ When('the footer is rendered', function (this: FooterWorld) {
 });
 
 When('the model footer is displayed in {int} columns', async function (this: FooterWorld, width: number) {
-  const { createModelFooter } = await import('../../extensions/quota/model-footer.ts');
+  const { createModelFooter } = await import('../../src/surfaces/model-footer.ts');
   const model = { provider: this.provider, id: 'deepseek-chat', reasoning: false };
   const sessionManager = { getSessionName: () => undefined, getEntries: () => [], getEntryCount: () => 0,
     getBranch: () => [], getLeafId: () => null, getSessionId: () => 'bdd', getCwd: () => '/work' };
@@ -115,9 +116,9 @@ When('the model footer is displayed in {int} columns', async function (this: Foo
 Then('the quota row is immediately below the current model and shares its right edge', function (this: FooterWorld) {
   const i = this.modelFooter.findIndex(line => line.endsWith('deepseek-chat'));
   assert.notEqual(i, -1);
-  const quota = this.modelFooter[i + 1];
+  const quota = present(this.modelFooter[i + 1], 'quota row');
   assert.ok(quota.endsWith('DeepSeek 14.20 USD'), quota);
-  assert.equal(visibleWidth(quota), visibleWidth(this.modelFooter[i]));
+  assert.equal(visibleWidth(quota), visibleWidth(present(this.modelFooter[i], 'model row')));
 });
 
 Given('another extension shows the status {string}', function (this: FooterWorld, text: string) {
@@ -129,7 +130,7 @@ function quotaRowIndex(world: FooterWorld) {
 }
 
 Then('the quota row starts with {string}', function (this: FooterWorld, text: string) {
-  const row = this.modelFooter[quotaRowIndex(this)];
+  const row = present(this.modelFooter[quotaRowIndex(this)], 'quota row');
   assert.ok(row.startsWith(text), row);
   assert.ok(row.endsWith('DeepSeek 14.20 USD'), row);
 });
@@ -140,7 +141,7 @@ Then('the footer has {int} rows', function (this: FooterWorld, rows: number) {
 
 Then('the row below the quota row shows {string}', function (this: FooterWorld, text: string) {
   const i = quotaRowIndex(this);
-  assert.equal(this.modelFooter[i].trimStart(), 'DeepSeek 14.20 USD');
+  assert.equal(present(this.modelFooter[i], 'quota row').trimStart(), 'DeepSeek 14.20 USD');
   assert.equal(this.modelFooter[i + 1], text);
 });
 
@@ -157,7 +158,7 @@ Then('the footer entry ends with {string}', function (this: FooterWorld, suffix:
 });
 
 Then('the used part of the 5-hour bar is drawn with {string}', function (this: FooterWorld, cell: string) {
-  const usedBar = this.footer.match(/\b5h (\S+) /)?.[1].slice(0, 2);
+  const usedBar = this.footer.match(/\b5h (\S+) /)?.[1]?.slice(0, 2);
   assert.equal(usedBar, cell.repeat(2));
 });
 

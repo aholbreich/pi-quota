@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["src/index.ts", "tests/*.test.mjs", "features/step-definitions/**/*.ts"],
+  "project": ["src/**/*.ts", "features/**/*.ts", "tests/**/*.mjs", "scripts/**/*.js", "*.mjs"]
+}

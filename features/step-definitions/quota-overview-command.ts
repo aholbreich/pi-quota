@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import type { ExtensionAPI, ExtensionCommandContext, RegisteredCommand } from '@earendil-works/pi-coding-agent';
 import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
-import type { Snapshot } from '../../extensions/quota/snapshot.ts';
-import { detectSubscriptions } from '../../extensions/quota/subscriptions.ts';
+import type { Snapshot } from '../../src/core/snapshot.ts';
+import { detectSubscriptions } from '../../src/providers/index.ts';
+import { present } from './support/present.ts';
 
 const catalog = detectSubscriptions(new Set());
 const now = Date.UTC(2026, 0, 1, 12);
@@ -44,7 +45,7 @@ function providerFor(name: string): string {
 
 function fixture(provider: string, at: number): Snapshot | undefined {
   const windows = fixtures.get(provider);
-  if (windows) return { at, windows: windows.map(window => ({ ...window })) };
+  return windows ? { at, windows: windows.map(window => ({ ...window })) } : undefined;
 }
 
 function overviewLines(world: OverviewWorld): string[] {
@@ -53,7 +54,7 @@ function overviewLines(world: OverviewWorld): string[] {
 }
 
 Given('the developer is signed in to these providers:', function (this: OverviewWorld, table: DataTable) {
-  for (const { provider } of table.hashes()) (this.connected ??= new Set()).add(provider);
+  for (const row of table.hashes()) (this.connected ??= new Set()).add(present(row['provider'], 'provider'));
 });
 
 Given('the {string} is {float} {word}', function (this: OverviewWorld, name: string, amount: number, currency: string) {
@@ -78,8 +79,8 @@ Given('the refresh interval is {int} minutes', function (this: OverviewWorld, mi
 
 When('the developer runs the {string} command', async function (this: OverviewWorld, text: string) {
   const [, name, args = ''] = text.match(/^\/(\S+)(?: (.*))?$/) ?? [];
-  const { quotaService } = await import('../../extensions/quota/quota-service.ts');
-  const { registerQuotaCommand } = await import('../../extensions/quota/overview.ts');
+  const { quotaService } = await import('../../src/runtime/quota-service.ts');
+  const { registerQuotaCommand } = await import('../../src/surfaces/overview.ts');
 
   const cache = new Map();
   for (const [provider, age] of this.latestAge ?? []) {
@@ -94,7 +95,7 @@ When('the developer runs the {string} command', async function (this: OverviewWo
   const commands = new Map<string, Omit<RegisteredCommand, 'name' | 'sourceInfo'>>();
   const pi: Pick<ExtensionAPI, 'registerCommand'> = { registerCommand: (command, options) => commands.set(command, options) };
   registerQuotaCommand(pi as ExtensionAPI, quota, async provider => this.connected?.has(provider) ?? false, () => now);
-  const command = commands.get(name);
+  const command = commands.get(present(name, 'command name'));
   assert.ok(command, `command not registered: ${text}`);
   const ctx = { hasUI: true, ui: { notify: (message: string) => { this.overview = message; } } };
   await command.handler(args, ctx as unknown as ExtensionCommandContext);
