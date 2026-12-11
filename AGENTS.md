@@ -75,8 +75,9 @@ boundaries below; when a rule blocks you, move the code to the right layer rathe
 
 ## Checks
 
-- `npm run check`: strict TypeScript, ESLint (async safety, sonarjs, complexity 15, 60 lines per function,
-  nesting depth 4), layer rules (dependency-cruiser) and unused code (knip).
+- `npm run check`: strict TypeScript, ESLint (async safety, sonarjs; cyclomatic and cognitive complexity 10,
+  30 lines per function, nesting depth 3, 5 parameters, 200 lines per file; blank lines and comments don't
+  count), layer rules (dependency-cruiser) and unused code (knip).
 - `npm run verify`: `check`, unit tests, scenarios and a smoke test of the packed npm package. CI, publish
   and `npm version` run this. Run it before you call a change done.
 - Split a function that breaks a limit; don't raise the limit or disable the rule inline.

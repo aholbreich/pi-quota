@@ -27,11 +27,12 @@ test('the model and quota rows share a right edge, before other extension status
     },
   };
   let onBranchChange;
-  const footer = createModelFooter(ctx, { getThinkingLevel: () => thinking }, theme, {
-    getAvailableProviderCount: () => 2, getGitBranch: () => 'topic',
-    getExtensionStatuses: () => new Map([['z', 'last'], ['a', 'first\nstatus']]),
-    onBranchChange: cb => { onBranchChange = cb; return () => { onBranchChange = undefined; }; },
-  }, width => hasQuota ? quota(width) : '', () => { renderRequests++; });
+  const footer = createModelFooter(ctx, { getThinkingLevel: () => thinking }, {
+    tui: { requestRender: () => { renderRequests++; } }, theme, data: {
+      getAvailableProviderCount: () => 2, getGitBranch: () => 'topic',
+      getExtensionStatuses: () => new Map([['z', 'last'], ['a', 'first\nstatus']]),
+      onBranchChange: cb => { onBranchChange = cb; return () => { onBranchChange = undefined; }; },
+    } }, width => hasQuota ? quota(width) : '');
 
   const wide = footer.render(100).map(plain);
   assert.equal(wide[0], '/work (topic) • review');

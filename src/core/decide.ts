@@ -21,6 +21,14 @@ function knownWindows(snapshot: Snapshot, labels: readonly string[]): UsageWindo
   return valid ? windows : undefined;
 }
 
+/** Exhausted until every exhausted window has reset; usable while any window is live. */
+function windowVerdict(windows: readonly UsageWindow[], now: number): Verdict {
+  const live = windows.filter(window => window.resetAt > now);
+  const resetAt = Math.max(0, ...live.filter(window => window.used === 100).map(window => window.resetAt));
+  if (resetAt) return { status: 'exhausted', resetAt };
+  return live.length ? { status: 'usable' } : unknown;
+}
+
 /**
  * Verdict about allowance only, not about model availability or router reachability.
  * The caller injects the reading, the clock value and the subscription catalog.
@@ -30,12 +38,7 @@ export function decide(provider: string, snapshot: Snapshot | undefined, now: nu
   if (provider === 'llama.cpp' || entry?.kind === 'account balance') return { status: 'usable' };
   if (!entry || !readInThePast(snapshot, now) || isStale(snapshot, now)) return unknown;
   const windows = knownWindows(snapshot, entry.windowLabels ?? []);
-  if (!windows) return unknown;
-  const live = windows.filter(window => window.resetAt > now);
-  // With multiple exhausted windows, all of them have to reset before quota can be usable.
-  const resetAt = Math.max(0, ...live.filter(window => window.used === 100).map(window => window.resetAt));
-  if (resetAt) return { status: 'exhausted', resetAt };
-  return live.length ? { status: 'usable' } : unknown;
+  return windows ? windowVerdict(windows, now) : unknown;
 }
 
 /** Usable alternatives: local models, and models of subscriptions whose verdict is usable. */

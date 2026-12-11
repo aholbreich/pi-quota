@@ -29,9 +29,8 @@ async function probeRouter(router: FooterRouter, probe: Probe): Promise<boolean>
 function installFooter(pi: ExtensionAPI, ctx: ExtensionContext, renderRow: (width: number, theme: Theme) => string,
   setRepaint: (repaint: (() => void) | undefined) => void) {
   ctx.ui.setFooter((tui, theme, data) => {
-    const repaint = () => tui.requestRender();
-    setRepaint(repaint);
-    const footer = createModelFooter(ctx, pi, theme, data, width => renderRow(width, theme), repaint);
+    setRepaint(() => tui.requestRender());
+    const footer = createModelFooter(ctx, pi, { tui, theme, data }, width => renderRow(width, theme));
     return { render: width => footer.render(width), invalidate: () => footer.invalidate(),
       dispose() { footer.dispose(); setRepaint(undefined); } };
   });
@@ -41,61 +40,77 @@ function installFooter(pi: ExtensionAPI, ctx: ExtensionContext, renderRow: (widt
  * The footer for the selected model: its quota row, or the reachability of its local router.
  * Pi calls `start`, `select` and `stop` from the session and model events.
  */
-export function createFooter(pi: ExtensionAPI, quota: Pick<QuotaService, 'get' | 'peek'>, probe: Probe) {
-  let active: Active | undefined;
-  let timer: ReturnType<typeof setInterval> | undefined;
-  let repaint: (() => void) | undefined;
-  const quotaFor = () => active && supported.has(active.provider) ? active.provider : undefined;
+class Footer {
+  private active: Active | undefined;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private repaint: (() => void) | undefined;
+  private readonly pi: ExtensionAPI;
+  private readonly quota: Pick<QuotaService, 'get' | 'peek'>;
+  private readonly probe: Probe;
 
-  async function watchRouter(router: FooterRouter) {
-    if (await probeRouter(router, probe) && active?.router === router) repaint?.();
+  constructor(pi: ExtensionAPI, quota: Pick<QuotaService, 'get' | 'peek'>, probe: Probe) {
+    this.pi = pi;
+    this.quota = quota;
+    this.probe = probe;
   }
 
-  async function readQuota() {
-    const provider = quotaFor();
-    if (!active || !provider) return;
-    await quota.get(provider, active.ctx);
-    if (active?.provider === provider) repaint?.();
-  }
+  /** The router the footer watches, for the quota status to reuse. Safe to pass as a callback. */
+  readonly watchedRouter = (): WatchedRouter | undefined => this.active?.router;
 
-  async function update() {
-    repaint?.();
-    const router = active?.router;
-    await (router ? watchRouter(router) : readQuota());
-  }
-
-  function renderRow(width: number, theme: Theme): string {
-    const fg = (colour: Parameters<Theme['fg']>[0], text: string) => theme.fg(colour, text);
-    if (active?.router) return renderRouterRow(active.router.status, fg, width, active.provider);
-    const provider = quotaFor();
-    return provider ? renderQuotaRow(provider, quota.peek(provider), Date.now(), fg, width) : '';
-  }
-
-  function select(model: ExtensionContext['model'], ctx: ExtensionContext) {
+  start(ctx: ExtensionContext) {
     if (!ctx.hasUI) return;
-    active?.router?.controller.abort();
-    active = { provider: model?.provider ?? '', ctx };
+    installFooter(this.pi, ctx, (width, theme) => this.renderRow(width, theme), next => { this.repaint = next; });
+    this.select(ctx.model, ctx);
+    this.timer = setInterval(() => void this.update(), probeInterval).unref();
+  }
+
+  select(model: ExtensionContext['model'], ctx: ExtensionContext) {
+    if (!ctx.hasUI) return;
+    this.active?.router?.controller.abort();
+    this.active = { provider: model?.provider ?? '', ctx };
     // RPC exposes UI prompts but does not render a footer.
     if (ctx.mode === 'tui' && model && isLocalModel(model)) {
-      active.router = { model, controller: new AbortController(), status: 'unknown', pending: false };
+      this.active.router = { model, controller: new AbortController(), status: 'unknown', pending: false };
     }
-    void update();
+    void this.update();
   }
 
-  return {
-    select,
-    watchedRouter: (): WatchedRouter | undefined => active?.router,
-    start(ctx: ExtensionContext) {
-      if (!ctx.hasUI) return;
-      installFooter(pi, ctx, renderRow, next => { repaint = next; });
-      select(ctx.model, ctx);
-      timer = setInterval(() => void update(), probeInterval).unref();
-    },
-    stop() {
-      clearInterval(timer);
-      active?.router?.controller.abort();
-      if (repaint) active?.ctx.ui.setFooter(undefined);
-      active = undefined;
-    },
-  };
+  stop() {
+    clearInterval(this.timer);
+    this.active?.router?.controller.abort();
+    if (this.repaint) this.active?.ctx.ui.setFooter(undefined);
+    this.active = undefined;
+  }
+
+  private quotaProvider(): string | undefined {
+    return this.active && supported.has(this.active.provider) ? this.active.provider : undefined;
+  }
+
+  private async update() {
+    this.repaint?.();
+    const router = this.active?.router;
+    await (router ? this.watchRouter(router) : this.readQuota());
+  }
+
+  private async watchRouter(router: FooterRouter) {
+    if (await probeRouter(router, this.probe) && this.active?.router === router) this.repaint?.();
+  }
+
+  private async readQuota() {
+    const provider = this.quotaProvider();
+    if (!this.active || !provider) return;
+    await this.quota.get(provider, this.active.ctx);
+    if (this.active?.provider === provider) this.repaint?.();
+  }
+
+  private renderRow(width: number, theme: Theme): string {
+    const fg = (colour: Parameters<Theme['fg']>[0], text: string) => theme.fg(colour, text);
+    if (this.active?.router) return renderRouterRow(this.active.router.status, fg, width, this.active.provider);
+    const provider = this.quotaProvider();
+    return provider ? renderQuotaRow(provider, this.quota.peek(provider), Date.now(), fg, width) : '';
+  }
+}
+
+export function createFooter(pi: ExtensionAPI, quota: Pick<QuotaService, 'get' | 'peek'>, probe: Probe): Footer {
+  return new Footer(pi, quota, probe);
 }

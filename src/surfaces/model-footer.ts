@@ -60,7 +60,17 @@ function modelLabel(model: ExtensionContext['model'], thinking: string): string 
   return `${id} • ${thinking === 'off' ? 'thinking off' : thinking}`;
 }
 
-function modelLine(width: number, stats: string, context: string, model: ExtensionContext['model'], thinking: string, showProvider: boolean, theme: Theme) {
+interface ModelLine {
+  width: number;
+  stats: string;
+  context: string;
+  model: ExtensionContext['model'];
+  thinking: string;
+  showProvider: boolean;
+  theme: Theme;
+}
+
+function modelLine({ width, stats, context, model, thinking, showProvider, theme }: ModelLine) {
   const id = model ? singleLine(model.id) : 'no-model';
   let right = modelLabel(model, thinking);
   let left = [stats && theme.fg('dim', stats), context].filter(Boolean).join(' ');
@@ -109,24 +119,32 @@ function statusRows(quota: string, data: ReadonlyFooterDataProvider, width: numb
   return rows;
 }
 
-export function createModelFooter(
-  ctx: ExtensionContext,
-  pi: ExtensionAPI,
-  theme: Theme,
-  data: ReadonlyFooterDataProvider,
-  renderQuota: (width: number) => string,
-  requestRender: () => void,
-): Component & { dispose(): void } {
-  const unsubscribe = data.onBranchChange(requestRender);
-  let cached: { session: string; leaf: string | null; model: ExtensionContext['model']; stats: ReturnType<typeof readStats> } | undefined;
-  // Session entries are append-only; appending or navigating changes the leaf. Context also depends on the model.
-  const statsFor = (model: ExtensionContext['model']) => {
+/** What Pi passes to a footer factory. */
+export interface FooterHost {
+  tui: { requestRender(): void };
+  theme: Theme;
+  data: ReadonlyFooterDataProvider;
+}
+
+type Stats = ReturnType<typeof readStats>;
+
+// Session entries are append-only; appending or navigating changes the leaf. Context also depends on the model.
+function cachedStats(ctx: ExtensionContext): (model: ExtensionContext['model']) => Stats {
+  let cached: { session: string; leaf: string | null; model: ExtensionContext['model']; stats: Stats } | undefined;
+  return model => {
     const session = ctx.sessionManager.getSessionId(), leaf = ctx.sessionManager.getLeafId();
     if (!cached || cached.session !== session || cached.leaf !== leaf || cached.model !== model) {
       cached = { session, leaf, model, stats: readStats(ctx) };
     }
     return cached.stats;
   };
+}
+
+/** Pi's two footer lines (location, model and usage), followed by the quota row and extension statuses. */
+export function createModelFooter(ctx: ExtensionContext, pi: ExtensionAPI, { tui, theme, data }: FooterHost,
+  renderQuota: (width: number) => string): Component & { dispose(): void } {
+  const unsubscribe = data.onBranchChange(() => tui.requestRender());
+  const statsFor = cachedStats(ctx);
   return {
     dispose: unsubscribe,
     invalidate() {}, // Only session data is cached; styles and layout are rebuilt for each frame.
@@ -135,9 +153,10 @@ export function createModelFooter(
       const model = ctx.model;
       const { name, context, usage } = statsFor(model);
       const thinking = model?.reasoning ? pi.getThinkingLevel() : '';
+      const showProvider = data.getAvailableProviderCount() > 1;
       return [
         theme.fg('dim', truncateToWidth(locationLine(ctx, data.getGitBranch(), name), width, '…')),
-        modelLine(width, usage, contextText(context, model, theme), model, thinking, data.getAvailableProviderCount() > 1, theme),
+        modelLine({ width, stats: usage, context: contextText(context, model, theme), model, thinking, showProvider, theme }),
         ...statusRows(renderQuota(width), data, width),
       ];
     },

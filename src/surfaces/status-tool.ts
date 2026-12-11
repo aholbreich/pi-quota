@@ -102,8 +102,11 @@ function alternativeLines(choices: ReturnType<typeof alternatives>): string[] {
   return lines;
 }
 
+/** Where the quota status reads from: the shared quota service, credential discovery and the options. */
+interface Sources extends StatusOptions { get: Get; connected: Connected }
+
 async function quotaStatus(provider: string | undefined, ctx: ExtensionContext, signal: AbortSignal | undefined,
-  get: Get, connected: Connected, { now = Date.now, models = c => c.modelRegistry.getAvailable(), router }: StatusOptions) {
+  { get, connected, now = Date.now, models = c => c.modelRegistry.getAvailable(), router }: Sources) {
   const overview = provider === undefined;
   const listed = listedModels(models, ctx, provider);
   const localGroups = localGroupsOf(listed, provider);
@@ -143,7 +146,7 @@ export function registerQuotaStatus(pi: ExtensionAPI, get: Get, connected: Conne
       })),
     }),
     async execute(_toolCallId, { provider }, signal, _onUpdate, ctx) {
-      return reply(await quotaStatus(provider, ctx, signal, get, connected, options));
+      return reply(await quotaStatus(provider, ctx, signal, { ...options, get, connected }));
     },
   });
 }

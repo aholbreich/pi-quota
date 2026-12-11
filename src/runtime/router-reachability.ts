@@ -25,47 +25,56 @@ function pickEndpoint(models: readonly CatalogModel[], selected: ServedModel | u
   return only && !others.length ? { endpoint: only[0], model: only[1] } : undefined;
 }
 
-/** Router reachability for the quota status: reuses the footer's probe and probes each endpoint once a minute. */
-export function createRouterReachability(probe: Probe, watched: () => WatchedRouter | undefined, now = Date.now) {
-  const readings = new Map<string, Reading>();
+/** The selected model, when it is a local model of the provider being asked about. */
+function selectedLocal(provider: string | undefined, current: ServedModel | undefined): ServedModel | undefined {
+  return current && current.provider === provider && isLocalModel(current) ? current : undefined;
+}
 
-  function forgetOld(at: number) {
+/** The footer's reading, when it watches the selected model's endpoint. */
+function footerReading(selected: ServedModel | undefined, footer: WatchedRouter | undefined) {
+  if (!selected || !footer || footer.model.provider !== selected.provider) return undefined;
+  return endpointOf(footer.model) === endpointOf(selected) ? footer.status : undefined;
+}
+
+/** One probe per endpoint and minute; older probes are cancelled and forgotten. */
+function createProbeCache(probe: Probe, now: () => number) {
+  const readings = new Map<string, Reading>();
+  const forgetOld = (at: number) => {
     for (const [endpoint, reading] of readings) {
       if (at >= reading.at && at - reading.at < probeInterval) continue;
       reading.controller.abort();
       readings.delete(endpoint);
     }
-  }
+  };
+  return {
+    probeOnce(endpoint: string, model: ServedModel): Promise<RouterReachability> {
+      const at = now();
+      forgetOld(at);
+      const cached = readings.get(endpoint);
+      if (cached) return cached.status;
+      const controller = new AbortController();
+      const status = Promise.resolve().then(() => probe(model, controller.signal)).catch(() => 'unknown' as const);
+      readings.set(endpoint, { at, status, controller });
+      return status;
+    },
+    dispose() {
+      for (const reading of readings.values()) reading.controller.abort();
+      readings.clear();
+    },
+  };
+}
 
-  function probeOnce(endpoint: string, model: ServedModel): Promise<RouterReachability> {
-    const at = now();
-    forgetOld(at);
-    const cached = readings.get(endpoint);
-    if (cached) return cached.status;
-    const controller = new AbortController();
-    const status = Promise.resolve().then(() => probe(model, controller.signal)).catch(() => 'unknown' as const);
-    readings.set(endpoint, { at, status, controller });
-    return status;
-  }
-
+/** Router reachability for the quota status: reuses the footer's probe and probes each endpoint once a minute. */
+export function createRouterReachability(probe: Probe, watched: () => WatchedRouter | undefined, now = Date.now) {
+  const probes = createProbeCache(probe, now);
   async function read(models: readonly CatalogModel[], ctx: { model?: ServedModel | undefined },
     signal?: AbortSignal): Promise<RouterReachability> {
     if (signal?.aborted) return 'unknown';
-    const provider = models[0]?.provider;
-    const current = ctx.model;
-    const selected = current?.provider === provider && current && isLocalModel(current) ? current : undefined;
-    const footer = watched();
-    if (selected && footer && footer.model.provider === provider && endpointOf(footer.model) === endpointOf(selected)) {
-      return footer.status;
-    }
+    const selected = selectedLocal(models[0]?.provider, ctx.model);
+    const reused = footerReading(selected, watched());
+    if (reused) return reused;
     const target = pickEndpoint(models, selected);
-    return target ? probeOnce(target.endpoint, target.model) : 'unknown';
+    return target ? probes.probeOnce(target.endpoint, target.model) : 'unknown';
   }
-
-  function dispose() {
-    for (const reading of readings.values()) reading.controller.abort();
-    readings.clear();
-  }
-
-  return { read, dispose };
+  return { read, dispose: () => probes.dispose() };
 }

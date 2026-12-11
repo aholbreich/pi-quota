@@ -105,10 +105,11 @@ When('the model footer is displayed in {int} columns', async function (this: Foo
   const sessionManager = { getSessionName: () => undefined, getEntries: () => [], getEntryCount: () => 0,
     getBranch: () => [], getLeafId: () => null, getSessionId: () => 'bdd', getCwd: () => '/work' };
   const args = [{ model, cwd: '/work', sessionManager, getContextUsage: () => undefined },
-    { getThinkingLevel: () => 'minimal', getSessionName: () => undefined }, { fg: (_: string, text: string) => text },
-    { getGitBranch: () => null, onBranchChange: () => () => {}, getAvailableProviderCount: () => 2,
-      getExtensionStatuses: () => new Map(this.statuses ?? []) },
-    (w: number) => renderQuotaRow(this.provider, this.snapshot, this.now, (_, s) => s, w), () => {}];
+    { getThinkingLevel: () => 'minimal', getSessionName: () => undefined },
+    { tui: { requestRender: () => {} }, theme: { fg: (_: string, text: string) => text },
+      data: { getGitBranch: () => null, onBranchChange: () => () => {}, getAvailableProviderCount: () => 2,
+        getExtensionStatuses: () => new Map(this.statuses ?? []) } },
+    (w: number) => renderQuotaRow(this.provider, this.snapshot, this.now, (_, s) => s, w)];
   const component = createModelFooter(...args as unknown as Parameters<typeof createModelFooter>);
   try { this.modelFooter = component.render(width); } finally { component.dispose(); }
 });
