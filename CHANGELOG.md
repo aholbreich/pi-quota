@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0] - 2026-12-12
+
+- Run `/quota diagnose` when quota shows as unknown. It prints a report you can paste into an issue:
+  Pi and Node versions, which quota cache is in use and why others were skipped, and for each
+  subscription whether it is connected, how its latest read ended (for example `HTTP 401`, `timed out`
+  or `network failure`) and how old its quota snapshot is. It also describes stored logins and custom
+  providers (key kind, expiry, issuer host, base URL host, header names, where a key comes from)
+  without showing any key, token, header value, command argument, tenant ID or full address.
+
 ## [0.4.0] - 2026-12-12
 
 - Company gateways: a custom Pi provider served by Azure API Management or a LiteLLM proxy gets its own
