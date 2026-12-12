@@ -1,11 +1,11 @@
 ---
 id: task-i19
 title: Per-provider and adaptive refresh interval; stale after a missed refresh; 429 backoff
-status: open
+status: done
 priority: medium
 type: feature
 created_at: 2026-12-11T23:23:31Z
-updated_at: 2026-12-11T23:38:36Z
+updated_at: 2026-12-12T01:39:02Z
 created_by: claude
 assignee: null
 depends_on:
@@ -59,3 +59,7 @@ Acceptance:
 - BDD first (docs/gherkin-guidelines.md): scenarios for a per-provider interval, the adaptive 1 min at 80% (5-hour) and 96% (weekly), a snapshot just past its interval that is still usable and not shown as old, and a 429 that delays the next read.
 - Unit tests: interval selection (pure, core), quota-service and disk-cache with injected intervals, the 429 backoff with Retry-After and without.
 - npm run verify passes.
+
+## Notes
+
+- 2026-12-12T01:39:02Z [pi] note: Implemented per-provider and adaptive refresh intervals (Claude/Codex 2 min, 1 min at 80% 5-hour or 96% weekly; Grok 10; Copilot 15; DeepSeek/default 5), stale = interval + 2 min in footer, quota status, decide and diagnose, HTTP 429 backoff (Retry-After capped 30 min, else 2x interval) shared via the cache not_before column. Added 1 s/min due slack for the 60 s footer tick. Two independent reviews (gpt-6.1-sol): five findings fixed, re-review OK. npm run verify passes (93 unit tests, 101 scenarios, package smoke).
