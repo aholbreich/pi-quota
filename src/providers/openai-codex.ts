@@ -29,6 +29,7 @@ export const openaiCodex: Provider = {
   footerName: 'Codex',
   kind: 'subscription',
   windowLabels: ['5h', 'W'],
+  refresh: { minutes: 2, fast: [{ label: '5h', used: 80 }, { label: 'W', used: 96 }] },
   async findReader() {
     const stored = await readPiCredential('openai-codex');
     if (stored?.['type'] !== 'oauth') return undefined;

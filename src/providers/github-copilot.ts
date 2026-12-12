@@ -35,6 +35,7 @@ export const githubCopilot: Provider = {
   footerName: 'Copilot',
   kind: 'subscription',
   windowLabels: ['M'],
+  refresh: { minutes: 15 },
   async findReader() {
     const stored = await readPiCredential('github-copilot');
     if (stored?.['type'] !== 'oauth') return undefined;

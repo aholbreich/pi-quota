@@ -1,8 +1,8 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { gatewayNames, type GatewayKind } from '../core/gateway.ts';
 import { formatDuration, snapshotAge } from '../core/format.ts';
-import { isStale, readInThePast } from '../core/snapshot.ts';
-import { detectSubscriptions, type CustomProviderFacts, type LoginFacts } from '../providers/index.ts';
+import { readInThePast } from '../core/snapshot.ts';
+import { detectSubscriptions, isSnapshotStale, type CustomProviderFacts, type LoginFacts } from '../providers/index.ts';
 import type { CacheFacts } from '../runtime/disk-cache.ts';
 import type { ReadAttempt } from '../runtime/diagnostics.ts';
 import type { QuotaService } from '../runtime/quota-service.ts';
@@ -40,7 +40,7 @@ function snapshotText(entry: Entry, sources: DiagnoseSources, now: number): stri
   const snapshot = sources.quota.peek(entry.provider);
   if (!snapshot) return 'no snapshot';
   if (!readInThePast(snapshot, now)) return 'snapshot time invalid';
-  return `snapshot ${snapshotAge(now - snapshot.at)}, ${isStale(snapshot, now) ? 'stale' : 'fresh'}`;
+  return `snapshot ${snapshotAge(now - snapshot.at)}, ${isSnapshotStale(entry.provider, snapshot, now) ? 'stale' : 'fresh'}`;
 }
 
 function ago(ms: number): string {

@@ -1,4 +1,5 @@
 import { isLocalModel } from './local-model.ts';
+import { refreshIntervalOf, type RefreshPolicy } from './refresh.ts';
 import { isStale, isValidUsage, readInThePast, type Snapshot, type UsageWindow } from './snapshot.ts';
 
 /** What the verdict needs to know about each supported provider. */
@@ -6,6 +7,7 @@ interface CatalogEntry {
   provider: string;
   kind: 'subscription' | 'account balance';
   windowLabels?: readonly string[];
+  refresh?: RefreshPolicy | undefined;
 }
 export type Catalog = readonly CatalogEntry[];
 export type Verdict = { status: 'usable' | 'unknown' } | { status: 'exhausted'; resetAt: number };
@@ -36,7 +38,8 @@ function windowVerdict(windows: readonly UsageWindow[], now: number): Verdict {
 export function decide(provider: string, snapshot: Snapshot | undefined, now: number, catalog: Catalog): Verdict {
   const entry = catalog.find(candidate => candidate.provider === provider);
   if (provider === 'llama.cpp' || entry?.kind === 'account balance') return { status: 'usable' };
-  if (!entry || !readInThePast(snapshot, now) || isStale(snapshot, now)) return unknown;
+  if (!entry || !readInThePast(snapshot, now)) return unknown;
+  if (isStale(snapshot, now, refreshIntervalOf(entry.refresh, snapshot, now))) return unknown;
   const windows = knownWindows(snapshot, entry.windowLabels ?? []);
   return windows ? windowVerdict(windows, now) : unknown;
 }

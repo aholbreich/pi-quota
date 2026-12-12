@@ -12,11 +12,12 @@ export interface Snapshot {
   balance?: { amount: number; currency: string };
 }
 
-/** Provider quota is read no more often than this; an older quota snapshot is stale. */
-export const refreshInterval = 5 * 60_000;
+/** A snapshot is stale once it missed its refresh: older than the refresh interval plus this grace. */
+const staleGrace = 2 * 60_000;
 
-export function isStale(snapshot: Snapshot, now: number): boolean {
-  return now - snapshot.at > refreshInterval;
+/** Stale: older than `interval`, the provider's refresh interval in effect, plus the grace. */
+export function isStale(snapshot: Snapshot, now: number, interval: number): boolean {
+  return now - snapshot.at > interval + staleGrace;
 }
 
 /** A snapshot whose read time is a real moment that is not in the future. */

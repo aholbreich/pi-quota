@@ -24,6 +24,7 @@ export const deepseek: Provider = {
   footerName: 'DeepSeek',
   kind: 'account balance',
   windowLabels: [],
+  refresh: { minutes: 5 },
   async findReader() {
     const stored = await readPiCredential('deepseek');
     const key = stored?.['key'];

@@ -38,8 +38,9 @@ Try it for one session first with `pi -e npm:@aholbreich/pi-quota`. Tested with 
 - **Company gateways, recognised on their own.** Azure API Management and LiteLLM: whether the gateway
   answers, how long your access key stays valid, and the LiteLLM budget.
 - **Local models.** For llama.cpp and anything else on your machine, whether the router answers.
-- **Private and light.** No tokens or emails in any output. Each provider is read at most once every
-  five minutes, shared by the footer, `/quota` and the agent.
+- **Private and light.** No tokens or emails in any output. Each provider is read at most once per
+  refresh interval (2 to 15 minutes, every minute when a window is nearly used up), shared by the
+  footer, `/quota` and the agent.
 
 ## Works with
 

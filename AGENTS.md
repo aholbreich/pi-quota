@@ -28,7 +28,8 @@ Use these terms consistently in features, code and UI text.
 | reset time | When a usage window refills |
 | exhausted | A usage window with no remaining allowance and a reset time still ahead |
 | quota snapshot | The usage windows and balances read for one subscription at one moment |
-| stale | A quota snapshot older than the refresh interval |
+| refresh interval | How often one subscription's quota is read: per provider, faster while a usage window is nearly used up |
+| stale | A quota snapshot that missed its refresh: older than its refresh interval plus 2 minutes |
 | quota status | What the agent receives when it asks about quota |
 | company gateway | A custom Pi provider that serves models through a company's own proxy, e.g. Azure API Management or LiteLLM |
 | key validity | How long a gateway's access key stays valid, and whether Pi can renew it |

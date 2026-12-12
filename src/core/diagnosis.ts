@@ -4,15 +4,23 @@
 export type ReadOutcome =
   | 'success' | 'not connected' | 'credential not usable' | `HTTP ${number}` | 'timed out' | 'cancelled'
   | 'network failure' | 'unexpected reply' | 'no reading' | 'read by another Pi session'
-  | 'another Pi session is reading' | 'recent read found no quota' | 'failed';
+  | 'another Pi session is reading' | 'recent read found no quota' | 'waiting after HTTP 429' | 'failed';
 
 /** A quota read that failed for a known reason. Its message is the outcome and never contains reply data. */
 export class QuotaReadFailure extends Error {
   readonly outcome: ReadOutcome;
-  constructor(outcome: ReadOutcome) {
+  /** For HTTP 429: how long the provider asked to wait, in milliseconds, if it said. */
+  readonly retryAfter: number | undefined;
+  constructor(outcome: ReadOutcome, retryAfter?: number) {
     super(outcome);
     this.outcome = outcome;
+    this.retryAfter = retryAfter;
   }
+}
+
+/** The rate limit an error stands for, with the wait the provider asked for; undefined for any other error. */
+export function rateLimitOf(error: unknown): { retryAfter: number | undefined } | undefined {
+  return error instanceof QuotaReadFailure && error.outcome === 'HTTP 429' ? { retryAfter: error.retryAfter } : undefined;
 }
 
 export function httpOutcome(status: number): ReadOutcome {

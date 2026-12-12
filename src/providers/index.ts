@@ -1,6 +1,7 @@
 import type { Catalog } from '../core/decide.ts';
 import { QuotaReadFailure } from '../core/diagnosis.ts';
-import type { Snapshot } from '../core/snapshot.ts';
+import { refreshIntervalOf } from '../core/refresh.ts';
+import { isStale, type Snapshot } from '../core/snapshot.ts';
 import { claudeCode } from './claude-code.ts';
 import { deepseek } from './deepseek.ts';
 import { githubCopilot } from './github-copilot.ts';
@@ -14,10 +15,20 @@ export type { Provider } from './shared/types.ts';
 export const providers: readonly Provider[] = [claudeCode, openaiCodex, githubCopilot, xai, deepseek];
 
 /** The registry as the verdict sees it. */
-export const quotaCatalog: Catalog = providers.map(({ id, kind, windowLabels }) => ({ provider: id, kind, windowLabels }));
+export const quotaCatalog: Catalog = providers.map(({ id, kind, windowLabels, refresh }) => ({ provider: id, kind, windowLabels, refresh }));
 
 export function providerById(id: string): Provider | undefined {
   return providers.find(provider => provider.id === id);
+}
+
+/** The refresh interval in effect for a provider given its latest snapshot; the default for unknown providers. */
+export function refreshIntervalFor(id: string, snapshot: Snapshot | undefined, now: number): number {
+  return refreshIntervalOf(providerById(id)?.refresh, snapshot, now);
+}
+
+/** Whether a provider's snapshot missed its refresh. */
+export function isSnapshotStale(id: string, snapshot: Snapshot, now: number): boolean {
+  return isStale(snapshot, now, refreshIntervalFor(id, snapshot, now));
 }
 
 /** Classify connected provider IDs without reading or retaining their credentials. */

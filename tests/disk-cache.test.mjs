@@ -7,7 +7,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createSharedQuotaReader } from '../src/runtime/disk-cache.ts';
 
-const ttl = 300_000;
+// The refresh interval of a ChatGPT Codex snapshot with a calm 5-hour window.
+const ttl = 120_000;
+// A read is due 1 second per minute early; see isDue.
+const due = ttl - ttl / 60;
 const ctx = {};
 const snap = { at: 1_800_000_000_000, windows: [{ label: '5h', used: 20, resetAt: 1_800_001_000_000 }] };
 
@@ -25,7 +28,7 @@ async function profile(t) {
   return root;
 }
 
-test('five-minute TTL covers successes, exceptions and unknowns; failed refresh keeps original age', async t => {
+test('the refresh interval covers successes, exceptions and unknowns; failed refresh keeps original age', async t => {
   await profile(t);
   let now = snap.at;
   let result;
@@ -35,7 +38,7 @@ test('five-minute TTL covers successes, exceptions and unknowns; failed refresh 
   const get = () => createSharedQuotaReader(read, () => now)('openai-codex', ctx);
   assert.equal(await get(), undefined);
   result = snap;
-  now += ttl - 1;
+  now += due - 1;
   assert.equal(await get(), undefined);
   assert.equal(attempts, 1);
   now++;

@@ -32,6 +32,7 @@ export const xai: Provider = {
   footerName: 'Grok',
   kind: 'subscription',
   windowLabels: ['W', 'M'],
+  refresh: { minutes: 10 },
   async findReader() {
     const stored = await readPiCredential('xai');
     if (stored?.['type'] !== 'oauth') return undefined;

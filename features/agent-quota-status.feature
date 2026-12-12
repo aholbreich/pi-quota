@@ -28,6 +28,15 @@ Feature: Agent quota status
     And the quota status does not report "Claude subscription" as exhausted
     And the quota status gives the "Claude subscription" the verdict "unknown"
 
+  Scenario: A snapshot just past its refresh interval still establishes the verdict
+    Given these quota snapshots exist:
+      | subscription        | window | remaining | resets-in |
+      | Claude subscription | 5-hour | 60%       | 3h 10m    |
+    And the quota snapshot of the "Claude subscription" is 3 minutes old
+    When the agent asks for the quota status
+    Then the quota status gives the "Claude subscription" the verdict "usable"
+    And the quota status does not mark the "Claude subscription" as stale
+
   Scenario: A stale exhausted reading does not establish the subscription verdict
     Given these quota snapshots exist:
       | subscription                | window  | remaining | resets-in |

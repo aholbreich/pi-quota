@@ -49,6 +49,17 @@ Feature: Quota footer
     When the footer is rendered
     Then the footer entry ends with "12m old"
 
+  Scenario Outline: A snapshot just past its refresh interval shows no age
+    Given the current model uses the "<subscription>"
+    And its latest quota snapshot is <age> minutes old
+    When the footer is rendered
+    Then the footer entry shows no age
+
+    Examples:
+      | subscription                | age |
+      | Claude subscription         | 3   |
+      | GitHub Copilot subscription | 16  |
+
   Scenario: An unreadable quota is shown as unknown
     Given the current model uses the "Claude subscription"
     And its quota snapshot cannot be read

@@ -36,6 +36,7 @@ export const claudeCode: Provider = {
   footerName: 'Claude',
   kind: 'subscription',
   windowLabels: ['5h', 'W'],
+  refresh: { minutes: 2, fast: [{ label: '5h', used: 80 }, { label: 'W', used: 96 }] },
   cacheScope: () => resolve(configDir()),
   async findReader() {
     const stored = await readCredentialFile(join(configDir(), '.credentials.json'));

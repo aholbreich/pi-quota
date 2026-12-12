@@ -74,7 +74,7 @@ export function registerQuotaCommand(
   diagnose?: (ctx: ExtensionContext) => Promise<string>,
 ): void {
   pi.registerCommand('quota', {
-    description: 'Show the quota of every subscription (refresh: re-read quota older than 5 minutes; diagnose: troubleshoot)',
+    description: 'Show the quota of every subscription (refresh: re-read quota older than its refresh interval; diagnose: troubleshoot)',
     getArgumentCompletions: prefix => {
       const matches = actions.filter(action => action.startsWith(prefix.trim()) && (diagnose || action !== 'diagnose'));
       return matches.length ? matches.map(value => ({ value, label: value })) : null;

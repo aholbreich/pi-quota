@@ -28,10 +28,10 @@ test('the refresh interval and clock are injectable', async () => {
   let calls = 0, clock = 0;
   const service = quotaService(async () => { calls++; return { at: clock }; }, new Map(), { interval: 1000, now: () => clock });
   await service.get('deepseek', {});
-  clock = 999;
+  clock = 983;
   await service.get('deepseek', {});
   assert.equal(calls, 1);
-  clock = 1000;
+  clock = 984; // 1 s of slack per minute of interval
   await service.get('deepseek', {});
   assert.equal(calls, 2);
 });

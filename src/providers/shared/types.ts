@@ -1,3 +1,4 @@
+import type { RefreshPolicy } from '../../core/refresh.ts';
 import type { Snapshot } from '../../core/snapshot.ts';
 
 /** Reads one quota snapshot with an already-found credential. Cancelled through `signal`. */
@@ -14,6 +15,8 @@ export interface Provider {
   kind: 'subscription' | 'account balance';
   /** Window labels a snapshot may contain; anything else is discarded. Empty for an account balance. */
   windowLabels: readonly string[];
+  /** How often its quota is read; see the README for the values and why. */
+  refresh: RefreshPolicy;
   /** Separates snapshots in the shared cache when one provider can have several logins on a machine. */
   cacheScope?: () => string;
   /**

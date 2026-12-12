@@ -11,8 +11,12 @@ const window = { label: '5h', used: 100, resetAt: now + 60_000 };
 const snapshot = { at: now, windows: [window] };
 
 test('the verdict uses fresh valid windows and the latest still-active exhausted reset', () => {
-  assert.deepEqual(decide('openai-codex', { ...snapshot, at: now - 300_000 }, now),
+  // An exhausted 5-hour window is read every minute, so its snapshot is fresh for 1 + 2 minutes.
+  assert.deepEqual(decide('openai-codex', { ...snapshot, at: now - 180_000 }, now),
     { status: 'exhausted', resetAt: window.resetAt });
+  // A calm window is read every 2 minutes and stays fresh for 4.
+  assert.deepEqual(decide('openai-codex', { ...snapshot, at: now - 240_000, windows: [{ ...window, used: 20 }] }, now),
+    { status: 'usable' });
   assert.deepEqual(decide('openai-codex', { ...snapshot, windows: [window, { label: 'W', used: 100, resetAt: now + 600_000 }] }, now),
     { status: 'exhausted', resetAt: now + 600_000 });
   for (const used of [0, 99.999]) {
@@ -21,7 +25,7 @@ test('the verdict uses fresh valid windows and the latest still-active exhausted
 });
 
 test('missing, stale, future-dated, expired, unsupported and malformed readings are unknown', () => {
-  for (const reading of [undefined, { ...snapshot, at: now - 300_001 }, { ...snapshot, at: now + 1 },
+  for (const reading of [undefined, { ...snapshot, at: now - 180_001 }, { at: now - 240_001, windows: [{ ...window, used: 20 }] }, { ...snapshot, at: now + 1 },
     ...[{}, [], [null], [{ ...window, used: 101 }], [{ ...window, resetAt: Infinity }],
       [{ ...window, resetAt: now }], [{ ...window, label: 'M' }]].map(windows => ({ ...snapshot, windows }))]) {
     assert.deepEqual(decide('openai-codex', reading, now), { status: 'unknown' });

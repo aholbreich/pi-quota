@@ -1,7 +1,7 @@
 import { truncateToWidth, visibleWidth } from '@earendil-works/pi-tui';
 import { formatDuration } from '../core/format.ts';
-import { isStale, type Snapshot, type UsageWindow } from '../core/snapshot.ts';
-import { providerById } from '../providers/index.ts';
+import type { Snapshot, UsageWindow } from '../core/snapshot.ts';
+import { isSnapshotStale, providerById } from '../providers/index.ts';
 
 type Colour = 'success' | 'warning' | 'error' | 'dim';
 type Foreground = (color: Colour, s: string) => string;
@@ -33,8 +33,8 @@ function renderWindow(window: UsageWindow, now: number, fg: Foreground): string 
   return `${window.label} ${usedBar}${unusedBar} ${percentage} ${reset}`;
 }
 
-function staleLabel(snapshot: Snapshot | undefined, now: number): string {
-  return snapshot && isStale(snapshot, now) ? `${duration(now - snapshot.at)} old` : '';
+function staleLabel(provider: string, snapshot: Snapshot | undefined, now: number): string {
+  return snapshot && isSnapshotStale(provider, snapshot, now) ? `${duration(now - snapshot.at)} old` : '';
 }
 
 function balanceOf(snapshot: Snapshot | undefined): string {
@@ -58,7 +58,7 @@ export function renderFooter(
   if (!name) return '';
   if (!snapshot) return `${name} quota unknown`;
   const detail = balanceOf(snapshot) || liveWindows(snapshot, now).map(window => renderWindow(window, now, fg)).join('  ');
-  return `${name} ${detail || 'quota unknown'}${prefixed('  ', staleLabel(snapshot, now))}`;
+  return `${name} ${detail || 'quota unknown'}${prefixed('  ', staleLabel(provider, snapshot, now))}`;
 }
 
 /** Everything a quota row can be built from, prepared once for all candidate widths. */
@@ -71,14 +71,15 @@ interface RowParts {
   suffixes: string[];
 }
 
-function rowParts(provider: string, snapshot: Snapshot | undefined, now: number, fg: Foreground): RowParts {
-  const age = staleLabel(snapshot, now);
+/** `provider` is the Pi provider ID, which sets the refresh interval; `name` is what the row shows. */
+function rowParts(provider: string, name: string, snapshot: Snapshot | undefined, now: number, fg: Foreground): RowParts {
+  const age = staleLabel(provider, snapshot, now);
   const amount = balanceOf(snapshot);
   const windows = amount ? [] : liveWindows(snapshot, now);
   const ageSuffix = prefixed('  ', age && fg('dim', age));
   const full = windows.map(window => renderWindow(window, now, fg)).join('  ') || amount || 'quota unknown';
   return {
-    provider: `${provider} ${full}${ageSuffix}`,
+    provider: `${name} ${full}${ageSuffix}`,
     full,
     amount,
     labels: windows.map(window => window.label),
@@ -138,7 +139,7 @@ export function renderQuotaRow(
 
   const columns = Math.floor(width);
   const styledName = fg('accent', name);
-  for (const text of rowCandidates(styledName, rowParts(styledName, snapshot, now, fg), columns)) {
+  for (const text of rowCandidates(styledName, rowParts(provider, styledName, snapshot, now, fg), columns)) {
     const remaining = columns - visibleWidth(text);
     if (remaining >= 0) return ' '.repeat(remaining) + text;
   }

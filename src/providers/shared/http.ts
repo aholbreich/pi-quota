@@ -1,6 +1,14 @@
 import { httpOutcome, QuotaReadFailure } from '../../core/diagnosis.ts';
 import { record } from './parse.ts';
 
+/** A Retry-After header in milliseconds: delay seconds or an HTTP date; undefined when absent or invalid. */
+function retryAfter(header: string | null, now = Date.now()): number | undefined {
+  const text = header?.trim();
+  if (!text) return undefined;
+  const wait = /^\d+$/.test(text) ? Number(text) * 1000 : Date.parse(text) - now;
+  return Number.isFinite(wait) && wait > 0 ? wait : undefined;
+}
+
 /** GET a provider's quota as JSON: bearer auth, no redirects, 5 s timeout. Not OK throws its status only. */
 export async function getQuotaJson(
   url: string, token: string, cancel: AbortSignal | undefined, headers?: Record<string, string>,
@@ -14,7 +22,8 @@ export async function getQuotaJson(
   });
   if (!response.ok) {
     void response.body?.cancel().catch(() => {});
-    throw new QuotaReadFailure(httpOutcome(response.status));
+    const wait = response.status === 429 ? retryAfter(response.headers.get('retry-after')) : undefined;
+    throw new QuotaReadFailure(httpOutcome(response.status), wait);
   }
   return record(await response.json());
 }

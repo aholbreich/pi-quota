@@ -3,8 +3,8 @@ import { Type } from 'typebox';
 import { alternatives, decide, type CatalogModel, type Verdict } from '../core/decide.ts';
 import { formatDuration, plural, remainingAllowance, windowNames } from '../core/format.ts';
 import { isLocalModel, type RouterReachability } from '../core/local-model.ts';
-import { balanceText, isStale, liveWindows, readInThePast, type Snapshot } from '../core/snapshot.ts';
-import { detectSubscriptions, quotaCatalog } from '../providers/index.ts';
+import { balanceText, liveWindows, readInThePast, type Snapshot } from '../core/snapshot.ts';
+import { detectSubscriptions, isSnapshotStale, quotaCatalog } from '../providers/index.ts';
 
 const catalog = detectSubscriptions();
 type Entry = (typeof catalog)[number];
@@ -34,7 +34,7 @@ function windowsDetail(snapshot: Snapshot, now: number): string | undefined {
 function describe(entry: Entry, snapshot: Snapshot | undefined, now: number): string {
   if (!readInThePast(snapshot, now)) return unknownQuota;
   const detail = entry.kind === 'account balance' ? balanceText(snapshot) : windowsDetail(snapshot, now);
-  const stale = isStale(snapshot, now) ? ` [stale: ${formatDuration(now - snapshot.at)} old]` : '';
+  const stale = isSnapshotStale(entry.provider, snapshot, now) ? ` [stale: ${formatDuration(now - snapshot.at)} old]` : '';
   return (detail ?? unknownQuota) + stale;
 }
 

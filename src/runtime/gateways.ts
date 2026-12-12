@@ -4,7 +4,7 @@ import {
   describeGateway, gatewayFromConfig, gatewayFromResponse, requestProblem, type GatewayReach, type GatewayView,
 } from '../core/gateway.ts';
 import { isLocalModel } from '../core/local-model.ts';
-import { refreshInterval } from '../core/snapshot.ts';
+import { defaultRefreshInterval } from '../core/refresh.ts';
 import {
   findGatewayCredential, probeGateway, providers, readLiteLLMKey, type GatewayCredential, type LiteLLMKey,
 } from '../providers/index.ts';
@@ -96,7 +96,7 @@ export class Gateways {
   /** The running check, a new one when due, or nothing to wait for. */
   private start(state: State): Promise<void> | undefined {
     if (state.pending) return state.pending;
-    const due = state.checkedAt === undefined || this.now() - state.checkedAt >= refreshInterval;
+    const due = state.checkedAt === undefined || this.now() - state.checkedAt >= defaultRefreshInterval;
     if (!state.dirty && !due) return undefined;
     state.dirty = false;
     state.checkedAt = this.now();

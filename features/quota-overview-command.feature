@@ -38,13 +38,11 @@ Feature: Quota overview command
 
   Scenario: A refresh reads fresh quota once the refresh interval has passed
     Given the latest quota snapshot of the "Claude subscription" is 6 minutes old
-    And the refresh interval is 5 minutes
     When the developer runs the "/quota refresh" command
     Then a new quota snapshot of the "Claude subscription" is read
 
   Scenario: A refresh inside the refresh interval reuses the latest snapshot
     Given the latest quota snapshot of the "Claude subscription" is 30 seconds old
-    And the refresh interval is 5 minutes
     When the developer runs the "/quota refresh" command
     Then no new quota snapshot is read
     And the overview notes that the data is 30 seconds old

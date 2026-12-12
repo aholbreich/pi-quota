@@ -12,7 +12,8 @@ window, directly beneath the model name and aligned with it on the right:
 - **`⟳ 4h 7m`:** time until the window resets.
 - **DeepSeek:** the balance as an amount, without a bar.
 - **`quota unknown`:** the quota could not be read. Unknown never counts as exhausted.
-- **`12m old`:** the last reading is older than the refresh interval.
+- **`12m old`:** the last reading is stale: it missed its refresh by more than 2 minutes (see
+  [Refresh interval](#refresh-interval)).
 
 For a local model, the quota row shows router reachability instead of quota, using the model's
 provider name (for example, `local-qwen4 ● router`). A solid dot means reachable, a hollow dot
@@ -88,7 +89,7 @@ Not connected: GitHub Copilot
 
 - **`/quota`:** shows the latest readings and reads only subscriptions that have none yet.
 - **`/quota refresh`:** reads again every subscription whose reading is older than the refresh
-  interval (5 minutes). Newer readings are reused, never re-read; the age shows how old they are.
+  interval. Newer readings are reused, never re-read; the age shows how old they are.
 - **`/quota diagnose`:** a report for troubleshooting `quota unknown`, safe to paste into an issue.
   It reads like `/quota`, so the refresh interval still applies.
 
@@ -116,7 +117,8 @@ Custom providers:
   - **Latest read:** `success`, `HTTP <status>`, `timed out`, `cancelled`, `network failure`,
     `unexpected reply`, `credential not usable` (a key Pi resolves from a variable or command),
     `read by another Pi session`, `another Pi session is reading`, `recent read found no quota`
-    (a read inside the refresh interval had no result, so pi-quota waits), or `not attempted`.
+    (a read inside the refresh interval had no result, so pi-quota waits), `waiting after HTTP 429`,
+    or `not attempted`.
   - **Stored logins** (Pi's `auth.json`) and **custom providers** (Pi's `models.json`): kind, expiry,
     whether a refresh token is stored, the token issuer's host, the host of the base URL, header
     names, and where a key comes from. A command shows its program name only and is never run; a
@@ -146,7 +148,7 @@ Usable subscription alternatives: ChatGPT Codex subscription (openai-codex, 1 mo
 - **With `{"provider": "openai-codex"}`:** scope the answer to that provider. Use a local provider ID
   such as `{"provider": "local-qwen4"}` or `{"provider": "llama.cpp"}` for its router state and local candidates.
   When the requested provider is local, this does not read subscription quota, even for a built-in provider ID.
-- **Verdicts:** `exhausted` means a reading no more than five minutes old shows a window at 100% used
+- **Verdicts:** `exhausted` means a reading that is not stale shows a window at 100% used
   with a future reset. If multiple windows are exhausted, the verdict reports the latest reset.
   `usable` means a fresh reading shows allowance and no reported window is exhausted. Missing,
   invalid, stale or fully expired readings give `unknown`. Account balances and local models are
@@ -168,8 +170,8 @@ Ask the agent, for example: *"Check quota before choosing a model for the subage
   CLI refreshes it.
 - **No secrets in output:** tokens, account emails and raw provider replies never appear in the
   footer, the `/quota` overview, the tool output or the cache.
-- **At most one read per 5 minutes:** each provider is read at most once every 5 minutes, shared by
-  the footer, `/quota` and the tool. With a shared cache, Pi processes using the same profile and cache
+- **At most one read per refresh interval:** each provider is read at most once per
+  [refresh interval](#refresh-interval), shared by the footer, `/quota` and the tool. With a shared cache, Pi processes using the same profile and cache
   location reuse the same reading. Only usage percentages, reset times and balances are cached.
 - **Without a shared cache:** quota is still read and throttled in memory. Separate Pi processes
   may make separate requests. An unreadable provider quota stays unknown, not exhausted.
@@ -180,6 +182,26 @@ Ask the agent, for example: *"Check quota before choosing a model for the subage
 - **Not read:** DeepSeek keys that Pi resolves from an environment variable or a command, and
   GitHub Enterprise Copilot logins.
 
+### Refresh interval
+
+Each provider has its own refresh interval, in whole minutes:
+
+| Subscription | Refresh interval | Stale after |
+|---|---|---|
+| Claude, ChatGPT Codex | 2 minutes; **1 minute** while the 5-hour window is at least 80% used or the weekly window at least 96% | 4 minutes (3 at 1 minute) |
+| Grok | 10 minutes | 12 minutes |
+| GitHub Copilot | 15 minutes | 17 minutes |
+| DeepSeek balance | 5 minutes | 7 minutes |
+
+A reading is **stale** once it missed its refresh by more than 2 minutes. Only then does the footer show
+its age, does `quota_status` add `[stale]`, and does the verdict turn `unknown`. This grace keeps a
+second Pi session, which reuses another session's reading, from briefly reporting `unknown`.
+
+When a provider answers a quota read with HTTP 429, pi-quota waits as long as its `Retry-After` header
+asks (at most 30 minutes), or twice the refresh interval without one, also when the interval is 1
+minute. The wait is shared by every Pi session using the same cache. A rate limit is never shown as an
+exhausted quota; the last reading stays as it was, or unknown without one.
+
 ### Cache fallback order
 
 Pi tries these locations in order:
@@ -188,6 +210,6 @@ Pi tries these locations in order:
 2. **User cache:** `${XDG_CACHE_HOME:-$HOME/.cache}/pi-quota/`.
 3. **Runtime directory:** `$XDG_RUNTIME_DIR/pi-quota/`, if the runtime directory is absolute, private and owned by the current user.
 4. **Temporary directory:** `/tmp/pi-quota-<uid>/`, an owner-only directory under sticky `/tmp`.
-5. **Memory only:** if no disk location works or SQLite is unavailable, read the provider directly, at most once per provider every five minutes per process.
+5. **Memory only:** if no disk location works or SQLite is unavailable, read the provider directly, at most once per provider and refresh interval per process.
 
 Each disk fallback keeps different Pi profiles separate. A cache write failure after a successful provider read does not discard the fresh reading or trigger another provider request.

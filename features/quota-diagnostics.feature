@@ -45,16 +45,14 @@ Feature: Quota diagnostics
     Then the report shows the "GitHub Copilot subscription" as "not connected"
     And the report shows the latest read of the "GitHub Copilot subscription" as "not attempted"
 
-  Scenario: The report marks a quota snapshot older than the refresh interval as stale
+  Scenario: The report marks a quota snapshot that missed its refresh as stale
     Given the latest quota snapshot of the "Claude subscription" is 6 minutes old
     And the latest quota read of the "Claude subscription" failed
-    And the refresh interval is 5 minutes
     When the developer runs the "/quota diagnose" command
     Then the report shows the quota snapshot of the "Claude subscription" as "6m old, stale"
 
   Scenario: The report reuses a snapshot inside the refresh interval
     Given the latest quota snapshot of the "Claude subscription" is 30 seconds old
-    And the refresh interval is 5 minutes
     When the developer runs the "/quota diagnose" command
     Then no new quota snapshot is read
     And the report shows the quota snapshot of the "Claude subscription" as "30 seconds old, fresh"

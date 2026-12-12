@@ -33,7 +33,7 @@ export class QuotaDiagnostics {
       const at = this.now();
       let outcome: ReadOutcome | undefined;
       try {
-        const snapshot = await read(provider, { signal: ctx.signal, report: value => { outcome = value; } });
+        const snapshot = await read(provider, { ...ctx, report: value => { outcome = value; } });
         outcome ??= snapshot ? 'success' : 'no reading';
         return snapshot;
       } catch (error) {

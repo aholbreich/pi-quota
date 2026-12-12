@@ -154,6 +154,10 @@ Then('the footer shows no quota entry', function (this: FooterWorld) {
   assert.equal(this.footer, '');
 });
 
+Then('the footer entry shows no age', function (this: FooterWorld) {
+  assert.doesNotMatch(this.footer, /\bold$/);
+});
+
 Then('the footer entry ends with {string}', function (this: FooterWorld, suffix: string) {
   assert.ok(this.footer.endsWith(suffix), `"${this.footer}" does not end with "${suffix}"`);
 });

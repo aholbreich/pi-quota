@@ -4,7 +4,7 @@ import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
 import type { CatalogModel } from '../../src/core/decide.ts';
 import type { RouterReachability } from '../../src/core/local-model.ts';
 import type { Snapshot } from '../../src/core/snapshot.ts';
-import { detectSubscriptions } from '../../src/providers/index.ts';
+import { detectSubscriptions, refreshIntervalFor } from '../../src/providers/index.ts';
 import { present } from './support/present.ts';
 
 const catalog = detectSubscriptions(new Set());
@@ -65,9 +65,17 @@ Given('the quota snapshot of the {string} cannot be read', function (this: Statu
 });
 
 Given('the quota snapshot of the {string} is stale', function (this: StatusWorld, name: string) {
+  const provider = providerFor(name);
+  const snapshot = this.snapshots?.get(provider);
+  assert.ok(snapshot);
+  // Stale: it missed its refresh, i.e. it is older than the provider's refresh interval plus 2 minutes.
+  snapshot.at = now - refreshIntervalFor(provider, snapshot, now) - parseDuration('3m');
+});
+
+Given('the quota snapshot of the {string} is {int} minutes old', function (this: StatusWorld, name: string, minutes: number) {
   const snapshot = this.snapshots?.get(providerFor(name));
   assert.ok(snapshot);
-  snapshot.at = now - parseDuration('6m');
+  snapshot.at = now - minutes * 60_000;
 });
 
 Given('Pi lists these models:', function (this: StatusWorld, table: DataTable) {
@@ -168,6 +176,10 @@ Then('the quota status reports only the {string}', function (this: StatusWorld, 
 
 Then('the quota status reports {string} as unknown', function (this: StatusWorld, name: string) {
   assert.match(statusFor(this, name), /\bunknown\b/);
+});
+
+Then('the quota status does not mark the {string} as stale', function (this: StatusWorld, name: string) {
+  assert.doesNotMatch(statusFor(this, name), /stale/);
 });
 
 Then('the quota status does not report {string} as exhausted', function (this: StatusWorld, name: string) {
