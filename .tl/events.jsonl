@@ -83,3 +83,4 @@
 {"time":"2026-12-12T00:34:11Z","event":"claimed","task_id":"task-hb4","actor":"claude"}
 {"time":"2026-12-12T00:44:14Z","event":"note_added","task_id":"task-hb4","actor":"claude"}
 {"time":"2026-12-12T00:47:04Z","event":"note_added","task_id":"task-hb4","actor":"claude"}
+{"time":"2026-12-12T00:47:12Z","event":"closed","task_id":"task-hb4","actor":"claude"}

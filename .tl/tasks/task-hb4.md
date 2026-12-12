@@ -1,19 +1,19 @@
 ---
 id: task-hb4
 title: 'Gateways: identify Azure APIM and LiteLLM custom providers; show up/down, key validity and LiteLLM budget'
-status: in_progress
+status: done
 priority: medium
 type: feature
 created_at: 2026-12-12T00:33:36Z
-updated_at: 2026-12-12T00:47:04Z
+updated_at: 2026-12-12T00:47:12Z
 created_by: claude
 assignee: null
 depends_on: []
 claim:
-  actor: claude
-  claimed_at: 2026-12-12T00:34:11Z
-  expires_at: 2026-12-12T01:34:11Z
-  heartbeat_at: 2026-12-12T00:34:11Z
+  actor: null
+  claimed_at: null
+  expires_at: null
+  heartbeat_at: null
 tags:
   - gateway
   - custom-provider
