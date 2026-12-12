@@ -12,6 +12,7 @@ interface Reading { entry: Entry; disconnected?: boolean; snapshot?: Snapshot | 
 type Get = (provider: string, ctx: ExtensionContext) => Promise<Snapshot | undefined>;
 type Connected = (provider: string, ctx: ExtensionContext) => Promise<boolean>;
 type RouterReader = (models: readonly CatalogModel[], ctx: ExtensionContext, signal?: AbortSignal) => Promise<RouterReachability>;
+type GatewayReader = (provider: string | undefined, ctx: ExtensionContext, signal?: AbortSignal) => Promise<string | undefined>;
 
 const unknownQuota = 'quota unknown';
 
@@ -19,6 +20,7 @@ interface StatusOptions {
   now?: () => number;
   models?: (ctx: ExtensionContext) => readonly CatalogModel[];
   router?: RouterReader | undefined;
+  gateway?: GatewayReader | undefined;
 }
 
 function windowsDetail(snapshot: Snapshot, now: number): string | undefined {
@@ -105,30 +107,46 @@ function alternativeLines(choices: ReturnType<typeof alternatives>): string[] {
 /** Where the quota status reads from: the shared quota service, credential discovery and the options. */
 interface Sources extends StatusOptions { get: Get; connected: Connected }
 
+/** The overview asks about the selected model; a named provider only when it is no subscription or local model. */
+async function readGateway(reader: GatewayReader | undefined, provider: string | undefined, ctx: ExtensionContext,
+  signal: AbortSignal | undefined, handled: boolean): Promise<string[]> {
+  if (provider !== undefined && handled) return [];
+  try {
+    const line = await reader?.(provider, ctx, signal);
+    return line ? [line] : [];
+  } catch {
+    return []; // Gateway failures are unknown and private.
+  }
+}
+
 async function quotaStatus(provider: string | undefined, ctx: ExtensionContext, signal: AbortSignal | undefined,
-  { get, connected, now = Date.now, models = c => c.modelRegistry.getAvailable(), router }: Sources) {
+  { get, connected, now = Date.now, models = c => c.modelRegistry.getAvailable(), router, gateway }: Sources) {
   const overview = provider === undefined;
   const listed = listedModels(models, ctx, provider);
   const localGroups = localGroupsOf(listed, provider);
   const selected = selectedEntries(provider, localGroups);
-  if (!overview && !selected.length && !localGroups.size) return 'Quota status is not supported for the requested provider.';
+  const handled = selected.length > 0 || localGroups.size > 0;
+  const gatewayRead = readGateway(gateway, provider, ctx, signal, handled);
+  if (!overview && !handled && !(await gatewayRead).length) return 'Quota status is not supported for the requested provider.';
 
   const readRouter = async (group: CatalogModel[]): Promise<RouterReachability> => {
     try { return await router?.(group, ctx, signal) ?? 'unknown'; } catch { return 'unknown'; }
   };
-  const [readings, routers] = await Promise.all([
+  const [readings, routers, gateways] = await Promise.all([
     Promise.all(selected.map(entry => readEntry(entry, ctx, get, connected))),
     Promise.all([...localGroups].map(async ([name, group]) => `${name} router: ${await readRouter(group)}`)),
+    gatewayRead,
   ]);
   const at = now();
   const verdicts = new Map<string, Verdict>();
   const lines = readings.map(reading => readingLine(reading, at, overview, verdicts)).filter(line => line !== undefined);
   const choices = alternatives(overview ? listed : listed.filter(isLocalModel), verdicts, quotaCatalog);
-  return [...lines, ...routers, ...alternativeLines(choices)].join('\n') || 'No connected quota providers found.';
+  return [...lines, ...routers, ...gateways, ...alternativeLines(choices)].join('\n') || 'No connected quota providers found.';
 }
 
-const description = 'Check subscription usability, remaining allowance, reset times, account balances and local ' +
-  'router reachability. The overview lists usable subscriptions and local candidates as alternatives.';
+const description = 'Check subscription usability, remaining allowance, reset times, account balances, local ' +
+  'router reachability and company gateway status. The overview lists usable subscriptions and local candidates ' +
+  'as alternatives.';
 
 export function registerQuotaStatus(pi: ExtensionAPI, get: Get, connected: Connected, options: StatusOptions = {}): void {
   pi.registerTool({

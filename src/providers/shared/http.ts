@@ -17,3 +17,19 @@ export async function getQuotaJson(
   }
   return record(await response.json());
 }
+
+/**
+ * Ask a URL for any answer, WITHOUT credentials: no redirects, 3 s timeout.
+ * Returns the HTTP status (an error status still means the server answers), or undefined when nothing answered.
+ * It takes no cancel signal on purpose: a cancelled request would look like a gateway that does not answer.
+ */
+export async function probeStatus(url: string): Promise<number | undefined> {
+  const signal = AbortSignal.timeout(3000);
+  try {
+    const response = await fetch(url, { method: 'GET', redirect: 'manual', signal, headers: { accept: 'application/json' } });
+    void response.body?.cancel().catch(() => {});
+    return response.status;
+  } catch {
+    return undefined;
+  }
+}

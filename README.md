@@ -72,6 +72,41 @@ pi-quota draws Pi's footer itself, because Pi statuses can't be right-aligned. I
 once per session. If another extension later installs its own footer, that one wins and pi-quota
 does not take it back.
 
+## Company gateways
+
+Some companies serve models through their own gateway, configured in Pi as a custom provider with any
+name (for example `corp-llm` in `models.json`). When the current model is on such a provider, the
+footer row describes the gateway instead of a quota:
+
+```text
+corp-llm Azure APIM ● key valid 47m
+team-llm LiteLLM ● budget 62% ⟳ 9d  key valid 12d
+corp-llm gateway ○ offline
+```
+
+- **Type:** `Azure APIM` when the base URL is on `*.azure-api.net` or the provider sends an
+  `Ocp-Apim-Subscription-Key` header; `LiteLLM` once a model response carries LiteLLM's version
+  header. Anything else is shown as `gateway`. No settings are needed. A LiteLLM gateway is recognised from
+  the first model response in a session, so its budget appears after that.
+- **Whether it answers:** `●` answers, `○ offline` no answer or a timeout, `?` not checked yet. pi-quota
+  asks the gateway's model list once per refresh interval **without** the access key; any HTTP answer,
+  even "unauthorised", counts as answering. Real model responses update it too.
+- **Refused requests:** a model request the gateway refuses (401 or 403) shows `access refused`, a 429
+  `rate limited`. A refusal is never shown as a used-up quota, because the gateway doesn't say why. Pi
+  doesn't say which model a response belongs to, so pi-quota credits it to the selected model; the next
+  successful response clears it.
+- **Key validity:** from Pi's sign-in for that provider (`/login`): `key valid 47m`, `key renews on use`
+  when Pi holds a refresh token, or `key expired`. A key written in `models.json`, directly or as an
+  environment variable, shows its expiry when it is a JWT. A key that Pi gets by running a command is
+  never run or read.
+- **LiteLLM budget:** for a LiteLLM gateway pi-quota asks LiteLLM about the calling key (its spend,
+  budget, budget reset and expiry) on the same host, with the same key Pi uses, over HTTPS only. Keys
+  without a budget show no budget. Nothing is estimated.
+
+`quota_status` with `{"provider": "corp-llm"}`, or the overview while such a model is selected, adds a
+line like `team-llm (LiteLLM gateway): reachable; budget 62% used (31.00 of 50.00 USD), resets in 9d;
+key valid for 12d`.
+
 ## Command: `/quota`
 
 In the interactive terminal UI, `/quota` shows every subscription at once, with the **remaining**
@@ -143,6 +178,8 @@ Ask the agent, for example: *"Check quota before choosing a model for the subage
   may make separate requests. An unreadable provider quota stays unknown, not exhausted.
 - **Unofficial endpoints:** Claude, Grok and GitHub Copilot quota come from endpoints their own apps use.
   They are not documented and may change.
+- **Gateway keys:** the access key of a company gateway is only sent to that gateway's own host, and only
+  to ask a LiteLLM gateway about the key itself. Tenant IDs, key aliases and the key never appear in output.
 - **Not read:** DeepSeek keys that Pi resolves from an environment variable or a command, and
   GitHub Enterprise Copilot logins.
 

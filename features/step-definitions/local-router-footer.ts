@@ -3,13 +3,23 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import { stripTerminalSequences } from '@earendil-works/pi-tui';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { detectSubscriptions } from '../../src/providers/index.ts';
+import { Gateways } from '../../src/runtime/gateways.ts';
 import { present } from './support/present.ts';
 
-type Model = { provider: string; id: string; baseUrl?: string };
+type Model = { provider: string; id: string; baseUrl?: string; headers?: Record<string, string> };
 const local: Model = { provider: 'llama.cpp', id: 'local-qwen3.6-35b-a3b' };
 const colours = new Map([['success', 32], ['error', 31], ['dim', 90]]);
 const style = (colour: string, text: string) => `\x1b[${colours.get(colour) ?? 39}m${text}\x1b[39m`;
-interface RouterWorld { reachability: 'reachable' | 'offline' | 'unknown'; lines: string[]; routerModel?: Model }
+interface Response { status: number; headers: Record<string, string> }
+interface RouterWorld {
+  reachability: 'reachable' | 'offline' | 'unknown';
+  lines: string[];
+  routerModel?: Model;
+  gateways?: Gateways;
+  responses?: Response[];
+}
+/** No network in scenarios: a company gateway nobody configured is never checked. */
+const unchecked = () => new Gateways({ credential: async () => undefined, probe: async () => 'unknown', keyInfo: async () => undefined });
 
 function setModel(world: RouterWorld, name: string, baseUrl: string) {
   const slash = name.indexOf('/');
@@ -45,9 +55,11 @@ async function display(world: RouterWorld, switchTo?: string) {
       render = component?.render;
     } },
   };
-  registerQuota(pi as unknown as ExtensionAPI, async () => undefined, new Map(), async () => world.reachability);
+  registerQuota(pi as unknown as ExtensionAPI, async () => undefined, new Map(), async () => world.reachability,
+    world.gateways ?? unchecked());
   const context = ctx as unknown as ExtensionContext;
   try {
+    for (const response of world.responses ?? []) handlers.get('after_provider_response')?.(response, context);
     handlers.get('session_start')?.({}, context);
     await new Promise(resolve => setImmediate(resolve));
     assert.ok(render);

@@ -30,6 +30,9 @@ Use these terms consistently in features, code and UI text.
 | quota snapshot | The usage windows and balances read for one subscription at one moment |
 | stale | A quota snapshot older than the refresh interval |
 | quota status | What the agent receives when it asks about quota |
+| company gateway | A custom Pi provider that serves models through a company's own proxy, e.g. Azure API Management or LiteLLM |
+| key validity | How long a gateway's access key stays valid, and whether Pi can renew it |
+| access refused | A gateway refused a model request; never reported as exhausted |
 
 ## Scope of the first version
 

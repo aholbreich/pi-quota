@@ -44,3 +44,5 @@ export async function readQuota(provider: string, ctx: { signal?: AbortSignal | 
     return undefined;
   }
 }
+
+export { findGatewayCredential, probeGateway, readLiteLLMKey, type GatewayCredential, type LiteLLMKey } from './gateway.ts';
