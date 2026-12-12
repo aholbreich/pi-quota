@@ -1,6 +1,6 @@
 {
   "name": "@aholbreich/pi-quota",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Know what's left before your agent spends it: Claude, Codex, Copilot and Grok quota, DeepSeek balance, and Azure APIM or LiteLLM gateway status in Pi's footer and for the agent.",
   "type": "module",
   "keywords": [
