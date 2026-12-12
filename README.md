@@ -137,16 +137,26 @@ Ask the agent, for example: *"Check quota before choosing a model for the subage
 - **No secrets in output:** tokens, account emails and raw provider replies never appear in the
   footer, the `/quota` overview, the tool output or the cache.
 - **At most one read per 5 minutes:** each provider is read at most once every 5 minutes, shared by
-  the footer, `/quota`, the tool and all Pi processes of the same profile, including subagents. Only usage
-  percentages, reset times and balances are cached, in `<Pi profile>/pi-quota-cache-v1/` (owner-only
-  permissions).
-- **Unknown instead of extra reads:** if that cache can't be kept safely, for example on Windows or
-  when the Pi profile is inside a git checkout, quota shows as unknown instead of being read more
-  often.
+  the footer, `/quota` and the tool. With a shared cache, Pi processes using the same profile and cache
+  location reuse the same reading. Only usage percentages, reset times and balances are cached.
+- **Without a shared cache:** quota is still read and throttled in memory. Separate Pi processes
+  may make separate requests. An unreadable provider quota stays unknown, not exhausted.
 - **Unofficial endpoints:** Claude, Grok and GitHub Copilot quota come from endpoints their own apps use.
   They are not documented and may change.
 - **Not read:** DeepSeek keys that Pi resolves from an environment variable or a command, and
   GitHub Enterprise Copilot logins.
+
+### Cache fallback order
+
+Pi tries these locations in order:
+
+1. **Pi profile:** `<Pi profile>/pi-quota-cache-v1/`. If the profile or a parent is group-writable, warn once per session but keep using this location if it passes the other checks. The cache directory and database remain owner-only (`0700` and `0600`).
+2. **User cache:** `${XDG_CACHE_HOME:-$HOME/.cache}/pi-quota/`.
+3. **Runtime directory:** `$XDG_RUNTIME_DIR/pi-quota/`, if the runtime directory is absolute, private and owned by the current user.
+4. **Temporary directory:** `/tmp/pi-quota-<uid>/`, an owner-only directory under sticky `/tmp`.
+5. **Memory only:** if no disk location works or SQLite is unavailable, read the provider directly, at most once per provider every five minutes per process.
+
+Each disk fallback keeps different Pi profiles separate. A cache write failure after a successful provider read does not discard the fresh reading or trigger another provider request.
 
 ## Development
 

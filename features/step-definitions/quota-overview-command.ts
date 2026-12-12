@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { chmod, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createSharedQuotaReader } from '../../src/runtime/disk-cache.ts';
 import type { ExtensionAPI, ExtensionCommandContext, RegisteredCommand } from '@earendil-works/pi-coding-agent';
-import { Given, When, Then, type DataTable } from '@cucumber/cucumber';
+import { After, Given, When, Then, type DataTable } from '@cucumber/cucumber';
 import type { Snapshot } from '../../src/core/snapshot.ts';
 import { detectSubscriptions } from '../../src/providers/index.ts';
 import { present } from './support/present.ts';
@@ -35,7 +39,29 @@ interface OverviewWorld {
   interval?: number;
   reads?: string[];
   overview?: string;
+  profile?: string;
+  oldProfile?: string;
+  warning?: string;
 }
+
+Given("the developer's group can write to the Pi profile", async function (this: OverviewWorld) {
+  const old = process.env['PI_CODING_AGENT_DIR'];
+  if (old !== undefined) this.oldProfile = old;
+  this.profile = await mkdtemp(join(tmpdir(), 'pi-quota-profile-'));
+  await chmod(this.profile, 0o775);
+  process.env['PI_CODING_AGENT_DIR'] = this.profile;
+});
+
+After(async function (this: OverviewWorld) {
+  if (!this.profile) return;
+  if (this.oldProfile === undefined) delete process.env['PI_CODING_AGENT_DIR'];
+  else process.env['PI_CODING_AGENT_DIR'] = this.oldProfile;
+  await rm(this.profile, { recursive: true, force: true });
+});
+
+Then('the developer sees a warning about group write access', function (this: OverviewWorld) {
+  assert.match(this.warning ?? '', /group-writable/);
+});
 
 function providerFor(name: string): string {
   const entry = catalog.find(entry => entry.name === name);
@@ -87,10 +113,12 @@ When('the developer runs the {string} command', async function (this: OverviewWo
     cache.set(provider, { attempted: now - age, snapshot: fixture(provider, now - age) });
   }
   const reads: string[] = this.reads = [];
-  const quota = quotaService(async provider => {
+  const read = async (provider: string) => {
     reads.push(provider);
     return this.snapshots?.get(provider) ?? fixture(provider, now);
-  }, cache, { interval: this.interval, now: () => now });
+  };
+  const reader = this.profile ? createSharedQuotaReader(read, () => now, { warn: msg => { this.warning = msg; } }) : read;
+  const quota = quotaService(reader, cache, { interval: this.interval, now: () => now });
 
   const commands = new Map<string, Omit<RegisteredCommand, 'name' | 'sourceInfo'>>();
   const pi: Pick<ExtensionAPI, 'registerCommand'> = { registerCommand: (command, options) => commands.set(command, options) };

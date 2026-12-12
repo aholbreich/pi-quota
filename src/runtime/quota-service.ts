@@ -12,7 +12,7 @@ export function quotaService(read: Reader, cache: Cache = new Map(),
   { interval = refreshInterval, now = Date.now }: { interval?: number | undefined; now?: () => number } = {}) {
   // A snapshot shared by another process can be older than this process's last lookup.
   const isRecent = (entry: CacheEntry, at: number) => at - entry.attempted < interval &&
-    !(entry.snapshot && at - entry.snapshot.at >= interval);
+    !(entry.snapshot && entry.attempted - entry.snapshot.at < interval && at - entry.snapshot.at >= interval);
   return {
     peek: (provider: string) => cache.get(provider)?.snapshot,
     async get(provider: string, ctx: QuotaContext): Promise<Snapshot | undefined> {

@@ -17,6 +17,15 @@ Feature: Quota overview command
       | GitHub Copilot subscription |
     And every usage window shows its remaining allowance and reset time
 
+  Scenario: A group-writable profile still shows the subscription's quota
+    Given the developer's group can write to the Pi profile
+    And the developer is signed in to these providers:
+      | provider       |
+      | github-copilot |
+    When the developer runs the "/quota" command
+    Then every usage window shows its remaining allowance and reset time
+    And the developer sees a warning about group write access
+
   Scenario: An account balance is shown as an amount without a usage window
     Given the "DeepSeek account balance" is 14.20 USD
     When the developer runs the "/quota" command

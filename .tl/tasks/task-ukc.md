@@ -1,11 +1,11 @@
 ---
 id: task-ukc
 title: Quota is never read when the shared disk cache is refused (DevPod, umask 002); add diagnose output
-status: open
+status: done
 priority: high
 type: bug
 created_at: 2026-12-11T22:03:25Z
-updated_at: 2026-12-11T23:04:51Z
+updated_at: 2026-12-12T00:04:30Z
 created_by: human
 assignee: null
 depends_on: []
@@ -107,3 +107,6 @@ Propose the simplest design that works on DevPod and keeps "unknown is not exhau
 ## Notes
 
 - 2026-12-11T23:04:51Z [claude] note: Code moved to src/ (task-ia6): disk-cache.ts is now src/runtime/disk-cache.ts, split into ownedProfile/safeAncestry/privateCacheFile/cacheFile and readThrough/awaitPeer; behavior unchanged. The refresh interval is now core/snapshot.ts refreshInterval. Paths in the Root cause section refer to the old layout.
+- 2026-12-11T23:49:43Z [pi] note: Scope update: the /quota diagnose command, its BDD coverage and README documentation are tracked separately in task-d9v. This task covers cache selection/fallback, quota reads and throttling.
+- 2026-12-11T23:54:04Z [pi] note: Operator decision supersedes the original group-write refusal: group-write permission alone on the profile or a user/root-owned ancestor is advisory. Warn once per session and continue using the normal private cache there; do not relocate solely for group-write permission. Keep private cache directory/file modes and other safety checks. Fall back only if the cache is actually unusable. /quota diagnose is separate (task-d9v).
+- 2026-12-12T00:04:30Z [pi] note: Implemented and documented the cache fallback order. npm run verify passed (54 unit tests, 53 scenarios, packed extension smoke test); independent review found no issues. Diagnostics remain in task-d9v.

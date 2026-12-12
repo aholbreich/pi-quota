@@ -14,12 +14,14 @@ const snap = { at: 1_800_000_000_000, windows: [{ label: '5h', used: 20, resetAt
 async function profile(t) {
   const root = await mkdtemp(join(tmpdir(), 'pi-quota-disk-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const name of ['PI_CODING_AGENT_DIR', 'CLAUDE_CONFIG_DIR']) {
+  for (const name of ['PI_CODING_AGENT_DIR', 'CLAUDE_CONFIG_DIR', 'XDG_CACHE_HOME', 'XDG_RUNTIME_DIR']) {
     const before = process.env[name];
     t.after(() => { if (before === undefined) delete process.env[name]; else process.env[name] = before; });
   }
   process.env.PI_CODING_AGENT_DIR = root;
   process.env.CLAUDE_CONFIG_DIR = join(root, 'claude-fixture');
+  process.env.XDG_CACHE_HOME = join(root, 'user-cache');
+  process.env.XDG_RUNTIME_DIR = join(root, 'runtime');
   return root;
 }
 
@@ -85,9 +87,9 @@ test('cache persists only allowlisted fields, labels and currencies with private
   }
 });
 
-test('rejects unsupported keys and never creates cache data in repositories or writable profiles', async t => {
+test('rejects unsupported keys and never creates cache data in repositories or world-writable profiles', async t => {
   const root = await profile(t);
-  const read = createSharedQuotaReader(async () => snap);
+  const read = createSharedQuotaReader(async () => snap, Date.now, { tmp: join(root, 'missing') });
   assert.equal(await read('../unsafe', ctx), undefined);
   assert.deepEqual(await readdir(root), []);
   const project = join(root, 'project');
@@ -95,12 +97,12 @@ test('rejects unsupported keys and never creates cache data in repositories or w
   await mkdir(dir, { recursive: true });
   await mkdir(join(project, '.git'));
   process.env.PI_CODING_AGENT_DIR = dir;
-  assert.equal(await read('claude-code', ctx), undefined);
+  assert.deepEqual(await read('claude-code', ctx), snap);
   assert.deepEqual(await readdir(dir), []);
   process.env.PI_CODING_AGENT_DIR = root;
   await chmod(root, 0o777);
-  assert.equal(await read('claude-code', ctx), undefined);
-  assert.deepEqual(await readdir(root), ['project']);
+  assert.deepEqual(await read('claude-code', ctx), snap);
+  assert.deepEqual((await readdir(root)).sort(), ['project', 'user-cache']);
 });
 
 test('does not follow a substituted cache directory', async t => {
@@ -113,8 +115,66 @@ test('does not follow a substituted cache directory', async t => {
   await rm(cache, { recursive: true });
   await mkdir(target);
   await symlink(target, cache);
-  assert.equal(await read('claude-code', ctx), undefined);
+  assert.deepEqual(await read('claude-code', ctx), snap);
   assert.deepEqual(await readdir(target), []);
+});
+
+test('user cache, runtime and temp share per profile; unsafe temp falls back to direct reads', async t => {
+  const root = await profile(t);
+  const runtime = process.env.XDG_RUNTIME_DIR, temp = join(root, 'temp');
+  await mkdir(runtime, { mode: 0o700 });
+  await mkdir(temp); await chmod(temp, 0o1777);
+  let calls = 0;
+  const get = createSharedQuotaReader(async () => { calls++; return snap; }, Date.now, { tmp: temp });
+  const read = () => get('openai-codex', ctx);
+  for (const id of ['first', 'second']) {
+    const dir = join(root, id);
+    await mkdir(dir); await mkdir(join(dir, '.git'));
+    process.env.PI_CODING_AGENT_DIR = dir;
+    await read(); await read();
+  }
+  assert.equal(calls, 2);
+  assert.equal((await readdir(join(process.env.XDG_CACHE_HOME, 'pi-quota'))).length, 2);
+  assert.deepEqual(await readdir(runtime), []);
+  process.env.XDG_CACHE_HOME = 'relative';
+  await read(); await read(); assert.equal(calls, 3);
+  assert.deepEqual(await readdir(temp), []);
+  await chmod(runtime, 0o755);
+  await read(); await read(); assert.equal(calls, 4);
+  const [privateTemp] = await readdir(temp);
+  assert.equal((await lstat(join(temp, privateTemp))).mode & 0o777, 0o700);
+  await chmod(join(temp, privateTemp), 0o755);
+  assert.deepEqual(await read(), snap); assert.equal(calls, 5);
+});
+
+test('missing SQLite reads directly; failed refresh of a stale result is throttled in memory', async t => {
+  await profile(t);
+  const { quotaService } = await import('../src/runtime/quota-service.ts');
+  let now = snap.at, calls = 0;
+  const reader = createSharedQuotaReader(async () => ++calls === 1 ? snap : undefined, () => now,
+    { sqlite: async () => { throw Error('unavailable'); } });
+  const service = quotaService(reader, new Map(), { now: () => now });
+  const get = () => service.get('openai-codex', ctx);
+  assert.deepEqual(await get(), snap);
+  now += ttl;
+  assert.deepEqual(await get(), snap);
+  assert.deepEqual(await get(), snap);
+  assert.equal(calls, 2);
+});
+
+test('SQLite update failure still returns the fresh reading exactly once', async t => {
+  const root = await profile(t);
+  const { DatabaseSync } = await import('node:sqlite');
+  let calls = 0;
+  const read = createSharedQuotaReader(async () => {
+    calls++;
+    const db = new DatabaseSync(join(root, 'pi-quota-cache-v1', 'quota.sqlite'));
+    try { db.exec("CREATE TRIGGER fail BEFORE UPDATE ON quota BEGIN SELECT RAISE(ABORT, 'fixture'); END"); }
+    finally { db.close(); }
+    return snap;
+  });
+  assert.deepEqual(await read('openai-codex', ctx), snap);
+  assert.equal(calls, 1);
 });
 
 test('another process waits for the refresh owner instead of issuing a duplicate live read', async t => {
