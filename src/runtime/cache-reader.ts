@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { setTimeout as delay } from 'node:timers/promises';
+import { outcomeOf, type ReadOutcome } from '../core/diagnosis.ts';
 import { refreshInterval, type Snapshot } from '../core/snapshot.ts';
 import type { Provider } from '../providers/index.ts';
 import type { Reader, QuotaContext } from './quota-service.ts';
@@ -41,18 +42,33 @@ function cachedSnapshot(provider: Provider, row: Record<string, unknown> | undef
   try { return clean(provider, JSON.parse(text) as Snapshot); } catch { return undefined; }
 }
 
-async function awaitPeer(select: StatementSync, key: string, provider: Provider, signal: AbortSignal | undefined) {
+/** What waiting for another session's read gave: its snapshot, or why there is none. */
+async function awaitPeer(select: StatementSync, key: string, provider: Provider, signal: AbortSignal | undefined):
+  Promise<{ known: Snapshot | undefined; outcome: ReadOutcome }> {
   const deadline = performance.now() + peerWait;
   for (;;) {
     const row = select.get(key);
     const known = cachedSnapshot(provider, row);
-    if (!row?.['pending'] || known || performance.now() >= deadline || signal?.aborted) return known;
+    if (known) return { known, outcome: 'read by another Pi session' };
+    if (!row?.['pending']) return { known, outcome: 'recent read found no quota' };
+    if (signal?.aborted) return { known, outcome: 'cancelled' };
+    if (performance.now() >= deadline) return { known, outcome: 'another Pi session is reading' };
     await delay(50);
   }
 }
 
+/** A live read; its outcome goes to `ctx.report`, its error never further. */
 export async function directRead(provider: Provider, read: Reader, ctx: QuotaContext) {
-  try { return clean(provider, await read(provider.id, ctx)); } catch { return undefined; }
+  try {
+    const value = await read(provider.id, ctx);
+    const snapshot = clean(provider, value);
+    const outcome = value ? 'unexpected reply' : 'no reading';
+    ctx.report?.(snapshot ? 'success' : outcome);
+    return snapshot;
+  } catch (error) {
+    ctx.report?.(outcomeOf(error));
+    return undefined;
+  }
 }
 
 interface Request { provider: Provider; read: Reader; ctx: QuotaContext; attempted: number }
@@ -66,7 +82,11 @@ export async function readThrough(db: DatabaseSync, { provider, read, ctx, attem
     ON CONFLICT(key) DO UPDATE SET attempted=excluded.attempted, pending=1
     WHERE attempted <= ? OR attempted > ?`).run(key, attempted, attempted - refreshInterval, attempted);
   const select = db.prepare('SELECT pending, substr(snapshot, 1, 2048) AS snapshot FROM quota WHERE key=?');
-  if (!lease.changes) return awaitPeer(select, key, provider, ctx.signal);
+  if (!lease.changes) {
+    const { known, outcome } = await awaitPeer(select, key, provider, ctx.signal);
+    ctx.report?.(outcome);
+    return known;
+  }
   const previous = cachedSnapshot(provider, select.get(key));
   const fresh = await directRead(provider, read, ctx);
   try {

@@ -1,7 +1,8 @@
+import type { ReadOutcome } from '../core/diagnosis.ts';
 import { refreshInterval, type Snapshot } from '../core/snapshot.ts';
 
-/** What a quota read needs from Pi: only the cancellation signal of the current request. */
-export interface QuotaContext { signal?: AbortSignal | undefined }
+/** What a quota read needs: the cancellation signal of the current request, and where to report its outcome. */
+export interface QuotaContext { signal?: AbortSignal | undefined; report?: ((outcome: ReadOutcome) => void) | undefined }
 export type Reader = (provider: string, ctx: QuotaContext) => Promise<Snapshot | undefined>;
 interface CacheEntry { attempted: number; snapshot?: Snapshot | undefined; pending?: Promise<Snapshot | undefined> | undefined }
 export type Cache = Map<string, CacheEntry>;

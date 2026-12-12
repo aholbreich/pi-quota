@@ -1,6 +1,7 @@
+import { httpOutcome, QuotaReadFailure } from '../../core/diagnosis.ts';
 import { record } from './parse.ts';
 
-/** GET a provider's quota as JSON: bearer auth, no redirects, 5 s timeout. Not OK means no reading. */
+/** GET a provider's quota as JSON: bearer auth, no redirects, 5 s timeout. Not OK throws its status only. */
 export async function getQuotaJson(
   url: string, token: string, cancel: AbortSignal | undefined, headers?: Record<string, string>,
 ): Promise<Record<string, unknown> | undefined> {
@@ -13,7 +14,7 @@ export async function getQuotaJson(
   });
   if (!response.ok) {
     void response.body?.cancel().catch(() => {});
-    return undefined;
+    throw new QuotaReadFailure(httpOutcome(response.status));
   }
   return record(await response.json());
 }

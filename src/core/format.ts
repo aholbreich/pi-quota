@@ -13,6 +13,14 @@ export function formatDuration(ms: number, belowMinute = '<1m'): string {
   return minutes ? `${minutes}m` : belowMinute;
 }
 
+/** How old a quota snapshot is, e.g. "just read", "30 seconds old", "6m old". */
+export function snapshotAge(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 1) return 'just read';
+  if (seconds < 60) return `${plural(seconds, 'second')} old`;
+  return `${formatDuration(ms)} old`;
+}
+
 function withRemainder(whole: string, remainder: number, unit: string): string {
   return remainder ? `${whole} ${remainder}${unit}` : whole;
 }

@@ -80,11 +80,13 @@ Usable subscription alternatives: ChatGPT Codex subscription (openai-codex, 1 mo
 
 Try: *“Check quota before choosing a model for the subagent.”*
 
+Quota shows as unknown? **`/quota diagnose`** prints a report you can safely paste into an issue.
+
 Unknown is never treated as exhausted, and pi-quota never blocks a request or switches your model.
 
 ## Learn more
 
-- [How it works](https://github.com/aholbreich/pi-quota/blob/main/docs/how-it-works.md): every footer state, `/quota refresh`, `quota_status` verdicts,
+- [How it works](https://github.com/aholbreich/pi-quota/blob/main/docs/how-it-works.md): every footer state, `/quota refresh`, `/quota diagnose`, `quota_status` verdicts,
   company gateways, local router checks, privacy and the shared cache.
 - [Changelog](https://github.com/aholbreich/pi-quota/blob/main/CHANGELOG.md)
 

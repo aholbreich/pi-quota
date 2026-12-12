@@ -1,3 +1,4 @@
+import { tokenFacts } from './diagnosis.ts';
 import { formatDuration } from './format.ts';
 
 /** Company gateway types pi-quota recognises. */
@@ -25,12 +26,19 @@ export interface GatewayView {
 const apimHost = /\.azure-api\.net$/i;
 const apimKeyHeader = 'ocp-apim-subscription-key';
 
-/** Recognise a gateway from the provider's configuration: its address and request header names. */
-export function gatewayFromConfig(baseUrl: string | undefined, headerNames: readonly string[]): GatewayKind | undefined {
+/** Recognise a gateway from the provider's configuration, with the evidence in words (no full address). */
+export function gatewayEvidence(baseUrl: string | undefined, headerNames: readonly string[]):
+  { kind: GatewayKind; reason: string } | undefined {
   let host = '';
   try { host = baseUrl ? new URL(baseUrl).hostname : ''; } catch { /* not a URL: nothing to recognise */ }
-  if (apimHost.test(host) || headerNames.some(name => name.toLowerCase() === apimKeyHeader)) return 'azure-apim';
-  return undefined;
+  if (apimHost.test(host)) return { kind: 'azure-apim', reason: 'host azure-api.net' };
+  const header = headerNames.find(name => name.toLowerCase() === apimKeyHeader);
+  return header ? { kind: 'azure-apim', reason: `header ${header}` } : undefined;
+}
+
+/** Recognise a gateway from the provider's configuration: its address and request header names. */
+export function gatewayFromConfig(baseUrl: string | undefined, headerNames: readonly string[]): GatewayKind | undefined {
+  return gatewayEvidence(baseUrl, headerNames)?.kind;
 }
 
 /** Recognise a gateway from the header names of one of its responses. */
@@ -47,15 +55,7 @@ export function requestProblem(status: number): RequestProblem | undefined {
 
 /** The expiry time inside a JWT access key, if the key is one. Read only, never verified. */
 export function tokenExpiry(token: string): number | undefined {
-  const [, payload, signature] = token.split('.');
-  if (!payload || signature === undefined || token.split('.').length !== 3) return undefined;
-  try {
-    const claims: unknown = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
-    const exp = claims && typeof claims === 'object' ? (claims as Record<string, unknown>)['exp'] : undefined;
-    return typeof exp === 'number' && Number.isSafeInteger(exp) && exp > 0 ? exp * 1000 : undefined;
-  } catch {
-    return undefined;
-  }
+  return tokenFacts(token).expiresAt;
 }
 
 export function budgetUsed(budget: GatewayBudget): number {

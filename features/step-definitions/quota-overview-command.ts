@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { chmod } from 'node:fs/promises';
 import { createSharedQuotaReader } from '../../src/runtime/disk-cache.ts';
+import { QuotaDiagnostics } from '../../src/runtime/diagnostics.ts';
+import { renderDiagnosis } from '../../src/surfaces/diagnose.ts';
 import type { ExtensionAPI, ExtensionCommandContext, RegisteredCommand } from '@earendil-works/pi-coding-agent';
 import { After, Given, When, Then, type DataTable } from '@cucumber/cucumber';
 import type { Snapshot } from '../../src/core/snapshot.ts';
 import { detectSubscriptions } from '../../src/providers/index.ts';
+import { diagnosisSources, diagnosisWorld, liveRead, type DiagnosisWorld } from './support/diagnosis.ts';
 import { present } from './support/present.ts';
+import { piProfile, removePiProfile, type ProfileWorld } from './support/profile.ts';
 
 const catalog = detectSubscriptions(new Set());
 const now = Date.UTC(2026, 0, 1, 12);
@@ -32,31 +34,22 @@ const expectedWindows = new Map([
   ['GitHub Copilot subscription', ['monthly: 25% left, resets in 6d 4h']],
 ]);
 
-interface OverviewWorld {
+interface OverviewWorld extends ProfileWorld, DiagnosisWorld {
   connected?: Set<string>;
   snapshots?: Map<string, Snapshot>;
   latestAge?: Map<string, number>;
   interval?: number;
   reads?: string[];
   overview?: string;
-  profile?: string;
-  oldProfile?: string;
   warning?: string;
 }
 
 Given("the developer's group can write to the Pi profile", async function (this: OverviewWorld) {
-  const old = process.env['PI_CODING_AGENT_DIR'];
-  if (old !== undefined) this.oldProfile = old;
-  this.profile = await mkdtemp(join(tmpdir(), 'pi-quota-profile-'));
-  await chmod(this.profile, 0o775);
-  process.env['PI_CODING_AGENT_DIR'] = this.profile;
+  await chmod(await piProfile(this), 0o775);
 });
 
 After(async function (this: OverviewWorld) {
-  if (!this.profile) return;
-  if (this.oldProfile === undefined) delete process.env['PI_CODING_AGENT_DIR'];
-  else process.env['PI_CODING_AGENT_DIR'] = this.oldProfile;
-  await rm(this.profile, { recursive: true, force: true });
+  await removePiProfile(this);
 });
 
 Then('the developer sees a warning about group write access', function (this: OverviewWorld) {
@@ -113,16 +106,23 @@ When('the developer runs the {string} command', async function (this: OverviewWo
     cache.set(provider, { attempted: now - age, snapshot: fixture(provider, now - age) });
   }
   const reads: string[] = this.reads = [];
-  const read = async (provider: string) => {
+  const read = liveRead(this, async (provider: string) => {
     reads.push(provider);
+    if (this.failed?.has(provider)) throw new Error('quota endpoint unavailable');
     return this.snapshots?.get(provider) ?? fixture(provider, now);
-  };
-  const reader = this.profile ? createSharedQuotaReader(read, () => now, { warn: msg => { this.warning = msg; } }) : read;
-  const quota = quotaService(reader, cache, { interval: this.interval, now: () => now });
+  });
+  if (args === 'diagnose') await piProfile(this);
+  const diagnostics = new QuotaDiagnostics(() => now);
+  const reader = this.profile ? createSharedQuotaReader(read, () => now, {
+    warn: msg => { this.warning = msg; }, observe: diagnostics.observeCache, ...diagnosisWorld(this),
+  }) : read;
+  const quota = quotaService(diagnostics.track(reader), cache, { interval: this.interval, now: () => now });
+  const connected = async (provider: string) => this.connected?.has(provider) ?? false;
 
   const commands = new Map<string, Omit<RegisteredCommand, 'name' | 'sourceInfo'>>();
   const pi: Pick<ExtensionAPI, 'registerCommand'> = { registerCommand: (command, options) => commands.set(command, options) };
-  registerQuotaCommand(pi as ExtensionAPI, quota, async provider => this.connected?.has(provider) ?? false, () => now);
+  registerQuotaCommand(pi as ExtensionAPI, quota, connected, () => now,
+    ctx => renderDiagnosis(diagnosisSources(this, { quota, connected, diagnostics, now }), ctx));
   const command = commands.get(present(name, 'command name'));
   assert.ok(command, `command not registered: ${text}`);
   const ctx = { hasUI: true, ui: { notify: (message: string) => { this.overview = message; } } };

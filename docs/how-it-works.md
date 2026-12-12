@@ -89,6 +89,40 @@ Not connected: GitHub Copilot
 - **`/quota`:** shows the latest readings and reads only subscriptions that have none yet.
 - **`/quota refresh`:** reads again every subscription whose reading is older than the refresh
   interval (5 minutes). Newer readings are reused, never re-read; the age shows how old they are.
+- **`/quota diagnose`:** a report for troubleshooting `quota unknown`, safe to paste into an issue.
+  It reads like `/quota`, so the refresh interval still applies.
+
+```text
+Quota diagnostics (no keys, tokens, account names or full addresses; safe to share)
+Pi 1.7.0, Node v24.11.0, linux x64
+Quota cache: user cache
+  SQLite: available
+  Pi profile skipped: a parent directory is not private or is in a git repository
+Subscriptions:
+  Claude subscription: connected; latest read 2m ago: success; snapshot 2m old, fresh
+  ChatGPT Codex subscription: connected; latest read just now: HTTP 401; snapshot 7m old, stale
+  GitHub Copilot subscription: not connected; latest read: not attempted; no snapshot
+Stored logins:
+  openai-codex: oauth, expired 3m ago, refresh token stored, issuer auth.openai.com
+  deepseek: api key, key from command pass
+Custom providers:
+  corp-llm: host corp-llm.azure-api.net, api openai-completions, 3 models, headers Ocp-Apim-Subscription-Key,
+    key from environment variable CORP_LLM_KEY (set), gateway Azure APIM (host azure-api.net)
+```
+
+  - **Quota cache:** the cache the latest read used (see [the fallback order](#cache-fallback-order)),
+    each location skipped and why, or `memory only` with its reason. Cache problems never count as
+    provider failures.
+  - **Latest read:** `success`, `HTTP <status>`, `timed out`, `cancelled`, `network failure`,
+    `unexpected reply`, `credential not usable` (a key Pi resolves from a variable or command),
+    `read by another Pi session`, `another Pi session is reading`, `recent read found no quota`
+    (a read inside the refresh interval had no result, so pi-quota waits), or `not attempted`.
+  - **Stored logins** (Pi's `auth.json`) and **custom providers** (Pi's `models.json`): kind, expiry,
+    whether a refresh token is stored, the token issuer's host, the host of the base URL, header
+    names, and where a key comes from. A command shows its program name only and is never run; a
+    variable shows only whether it is set.
+  - **Never shown:** keys, tokens, header values, command arguments, tenant IDs, account names,
+    full URLs, file paths, error messages and provider replies.
 
 ## Agent tool: `quota_status`
 
