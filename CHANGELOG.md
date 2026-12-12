@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Company gateways: a custom Pi provider served by Azure API Management or a LiteLLM proxy gets its own
+  footer row and `quota_status` line: whether the gateway answers, refused requests (never shown as an
+  exhausted quota), how long the access key stays valid, and for LiteLLM the key's budget.
+
 ## [0.3.0] - 2026-12-06
 
 - Run `/quota` to compare remaining allowance, reset times and account balances without asking the agent.
