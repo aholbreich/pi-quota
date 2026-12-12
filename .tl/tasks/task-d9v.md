@@ -1,11 +1,11 @@
 ---
 id: task-d9v
 title: Add /quota diagnose for end-to-end quota troubleshooting
-status: open
+status: done
 priority: medium
 type: feature
 created_at: 2026-12-11T23:49:40Z
-updated_at: 2026-12-12T00:33:36Z
+updated_at: 2026-12-12T01:10:19Z
 created_by: human
 assignee: null
 depends_on: []
@@ -50,3 +50,7 @@ headers contains none of their values, no tenant ID and no full URLs.
 
 A prototype that prints this shape from the two files is in the references (scratchpad, not in the repo);
 it was checked on this machine and prints no values.
+
+## Notes
+
+- 2026-12-12T01:10:19Z [pi] note: Implemented /quota diagnose: environment, cache tier with skip reasons, per-subscription connection/latest read outcome/snapshot freshness, stored logins and custom providers as allowlisted facts. BDD features/quota-diagnostics.feature, tests/diagnosis.test.mjs, docs/how-it-works.md. Independent review (gpt-6.1-sol) found 3 issues (command program-name leak, peer outcome, unmocked live request); all fixed and re-reviewed OK. npm run verify passes (79 unit tests, 81 scenarios, package smoke). Deviation: exact HTTP status shown instead of status class; pi-quota version not shown.

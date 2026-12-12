@@ -84,3 +84,6 @@
 {"time":"2026-12-12T00:44:14Z","event":"note_added","task_id":"task-hb4","actor":"claude"}
 {"time":"2026-12-12T00:47:04Z","event":"note_added","task_id":"task-hb4","actor":"claude"}
 {"time":"2026-12-12T00:47:12Z","event":"closed","task_id":"task-hb4","actor":"claude"}
+{"time":"2026-12-12T00:54:44Z","event":"claimed","task_id":"task-d9v","actor":"pi"}
+{"time":"2026-12-12T01:10:19Z","event":"note_added","task_id":"task-d9v","actor":"pi"}
+{"time":"2026-12-12T01:10:19Z","event":"closed","task_id":"task-d9v","actor":"pi"}
