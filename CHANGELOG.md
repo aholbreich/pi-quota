@@ -1,9 +1,15 @@
 # Changelog
 
-## [Unreleased]
+## [0.6.0] - 2026-12-14
 
 - Google AI Ultra plan (`google-ai-ultra`): the monthly allowance Google gives Ultra plans for coding agents,
   pooled across all Gemini models, read with Pi's own Google AI Ultra plan sign-in (Pi after 1.8.0).
+- Each subscription is read at its own refresh interval: Claude and ChatGPT Codex every 2 minutes (every
+  minute while a window is nearly used up), Grok 10, GitHub Copilot 15, DeepSeek and others 5 minutes.
+- A reading counts as stale only once it missed its refresh by more than 2 minutes, so a second Pi session
+  that reuses a shared reading no longer reports `unknown`.
+- When a provider answers HTTP 429, pi-quota waits as long as it asks (at most 30 minutes) before reading
+  again, in every Pi session. A rate limit is never shown as exhausted.
 
 ## [0.5.0] - 2026-12-12
 
