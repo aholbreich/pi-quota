@@ -49,6 +49,7 @@ Try it for one session first with `pi -e npm:@aholbreich/pi-quota`. Tested with 
 | **Claude** (`claude-code`) | 5-hour and weekly windows | The Claude CLI login |
 | **ChatGPT Codex** (`openai-codex`) | 5-hour and weekly windows | Pi’s ChatGPT login |
 | **GitHub Copilot** (`github-copilot`) | Monthly premium requests | Pi’s GitHub Copilot login |
+| **Google AI Ultra plan** (`google-ai-ultra`) | Monthly allowance for coding agents | Pi’s Google AI Ultra plan sign-in |
 | **Grok** (`xai`) | Weekly or monthly included credits | Pi’s xAI subscription login |
 | **DeepSeek** (`deepseek`) | Account balance | The DeepSeek API key stored in Pi |
 | **Azure API Management** | Up or offline, access refused, key validity | Any custom provider on the gateway |

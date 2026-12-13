@@ -5,6 +5,7 @@ import { isStale, type Snapshot } from '../core/snapshot.ts';
 import { claudeCode } from './claude-code.ts';
 import { deepseek } from './deepseek.ts';
 import { githubCopilot } from './github-copilot.ts';
+import { googleAiUltra } from './google-ai-ultra.ts';
 import { openaiCodex } from './openai-codex.ts';
 import type { Provider } from './shared/types.ts';
 import { xai } from './xai.ts';
@@ -12,7 +13,7 @@ import { xai } from './xai.ts';
 export type { Provider } from './shared/types.ts';
 
 /** Every supported provider, in the order the footer, overview and quota status list them. */
-export const providers: readonly Provider[] = [claudeCode, openaiCodex, githubCopilot, xai, deepseek];
+export const providers: readonly Provider[] = [claudeCode, openaiCodex, githubCopilot, googleAiUltra, xai, deepseek];
 
 /** The registry as the verdict sees it. */
 export const quotaCatalog: Catalog = providers.map(({ id, kind, windowLabels, refresh }) => ({ provider: id, kind, windowLabels, refresh }));

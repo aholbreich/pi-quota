@@ -179,6 +179,10 @@ Ask the agent, for example: *"Check quota before choosing a model for the subage
   They are not documented and may change.
 - **Gateway keys:** the access key of a company gateway is only sent to that gateway's own host, and only
   to ask a LiteLLM gateway about the key itself. Tenant IDs, key aliases and the key never appear in output.
+- **Google AI Ultra plan:** Google gives Ultra plans one monthly allowance for eligible coding agents such as Pi,
+  pooled across all Gemini models. pi-quota reads it from Google's per-user quota endpoint, an alpha API version
+  that may change. When Google sends no remaining allowance or no reset time, the quota is unknown. A Gemini
+  API key is pay-per-use, not a subscription, and is not tracked.
 - **Not read:** DeepSeek keys that Pi resolves from an environment variable or a command, and
   GitHub Enterprise Copilot logins.
 
@@ -189,6 +193,7 @@ Each provider has its own refresh interval, in whole minutes:
 | Subscription | Refresh interval | Stale after |
 |---|---|---|
 | Claude, ChatGPT Codex | 2 minutes; **1 minute** while the 5-hour window is at least 80% used or the weekly window at least 96% | 4 minutes (3 at 1 minute) |
+| Google AI Ultra plan | 5 minutes; **1 minute** while the monthly window is at least 95% used | 7 minutes (3 at 1 minute) |
 | Grok | 10 minutes | 12 minutes |
 | GitHub Copilot | 15 minutes | 17 minutes |
 | DeepSeek balance | 5 minutes | 7 minutes |

@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Google AI Ultra plan (`google-ai-ultra`): the monthly allowance Google gives Ultra plans for coding agents,
+  pooled across all Gemini models, read with Pi's own Google AI Ultra plan sign-in (Pi after 1.8.0).
+
 ## [0.5.0] - 2026-12-12
 
 - Run `/quota diagnose` when quota shows as unknown. It prints a report you can paste into an issue:

@@ -44,6 +44,7 @@ Subscriptions to consider at start.
 | `claude-code` | Claude subscription | subscription (login of the Claude CLI, not Pi's own Anthropic login) |
 | `openai-codex` | ChatGPT Codex subscription | subscription |
 | `github-copilot` | GitHub Copilot subscription | subscription |
+| `google-ai-ultra` | Google AI Ultra plan | subscription (Pi's Google AI Ultra plan sign-in; a Gemini API key is not one) |
 | `xai` | Grok subscription | subscription |
 | `deepseek` | DeepSeek account balance | account balance |
 

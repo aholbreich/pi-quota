@@ -14,6 +14,7 @@ Feature: Subscription detection
       | claude-code    | subscription    | Claude subscription         |
       | openai-codex   | subscription    | ChatGPT Codex subscription  |
       | github-copilot | subscription    | GitHub Copilot subscription |
+      | google-ai-ultra | subscription   | Google AI Ultra plan        |
       | xai            | subscription    | Grok subscription           |
       | deepseek       | account balance | DeepSeek account balance    |
 

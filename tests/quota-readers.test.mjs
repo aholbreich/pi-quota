@@ -83,6 +83,25 @@ test('Grok reads included subscription credits, not purchased credits or API key
   assert.equal(fetch.mock.callCount(), 1);
 });
 
+test('Google AI Ultra reads the pooled monthly allowance from Pi\'s plan sign-in, never a Gemini API key', async t => {
+  const ultra = { type: 'oauth', access: 'fixture-ultra-access', refresh: 'fixture-ultra-refresh', expires: now + 60000 };
+  const { piPath, fetch } = await testProfile(t, { pi: { 'google-ai-ultra': ultra } });
+  const resetTime = '2026-12-20T08:00:00Z';
+  reply(fetch, { remainingPercentage: 12.5, resetTime, modelUsages: [{ modelId: 'gemini-4-neon', usedPercentage: 100 }] });
+  assert.deepEqual(await readQuota('google-ai-ultra', ctx), { at: now, windows: [{ label: 'M', used: 87.5, resetAt: Date.parse(resetTime) }] });
+  const headers = assertRequest(fetch, 'https://generativelanguage.googleapis.com/v1alpha:getUsagePerUserQuota', ultra.access);
+  assert.equal(headers.get('dpop'), null);
+  for (const data of [{}, { remainingPercentage: 50 }, { remainingPercentage: true, resetTime }, { remainingPercentage: 101, resetTime }]) {
+    reply(fetch, data);
+    assert.equal(await readQuota('google-ai-ultra', ctx), undefined, JSON.stringify(data));
+  }
+  await writeFile(piPath, JSON.stringify({ google: { type: 'api_key', key: 'fixture-gemini-key' } }));
+  fetch.mock.resetCalls();
+  assert.equal(await isQuotaConnected('google-ai-ultra', ctx), false);
+  assert.equal(await readQuota('google-ai-ultra', ctx), undefined);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
 function assertRequest(fetch, endpoint, token) {
   assert.equal(fetch.mock.callCount(), 1);
   const [url, request] = fetch.mock.calls[0].arguments;
@@ -175,6 +194,7 @@ test('unreadable Pi credential files produce sanitized unknown quota status', as
   const unknown = [
     'ChatGPT Codex subscription: unknown',
     'GitHub Copilot subscription: unknown',
+    'Google AI Ultra plan: unknown',
     'Grok subscription: unknown',
     'DeepSeek account balance: quota unknown',
   ];
@@ -184,7 +204,7 @@ test('unreadable Pi credential files produce sanitized unknown quota status', as
   await assert.rejects(() => isQuotaConnected('openai-codex', ctx), isSanitizedReadError);
   await rm(piPath);
   await mkdir(piPath); // A non-ENOENT read error without relying on effective permissions.
-  assert.equal(await status({ provider: 'deepseek' }), unknown[3]);
+  assert.equal(await status({ provider: 'deepseek' }), unknown.at(-1));
   assert.equal(await status(), unknown.join('\n'));
   assert.equal(await readQuota('deepseek', ctx), undefined);
   assert.equal(fetch.mock.callCount(), 0);
